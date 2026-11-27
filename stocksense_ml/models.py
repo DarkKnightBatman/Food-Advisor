@@ -217,16 +217,35 @@ def lag_features(full, h):
     full["lag_364"] = g.shift(364)
     return full
 
-class GBMModel:
-    name = "gbm"
+# optional gradient-boosting libraries (installed via requirements.txt; skipped gracefully if missing)
+try:
+    import xgboost as _xgb
+except Exception:   # pragma: no cover
+    _xgb = None
+try:
+    import lightgbm as _lgb
+except Exception:   # pragma: no cover
+    _lgb = None
+AVAILABLE_ENGINES = ["hgb"] + (["xgb"] if _xgb else []) + (["lgbm"] if _lgb else [])
+ENGINE_NAMES = {"hgb": "HistGradientBoosting", "xgb": "XGBoost", "lgbm": "LightGBM"}
+
+class MLSuite:
+    """Builds the lag/calendar feature matrix ONCE per fold and fits several tree-boosting engines on it.
+    All lags are >= horizon, so the whole horizon is forecast directly (no recursion, no leakage).
+    Point forecasts use a Poisson objective (count data); P10/P50/P90 use quantile loss (HGB)."""
     FEATS = ["pid_code", "cat_code", "dow", "month", "dom", "is_weekend", "is_holiday", "is_payday", "promo",
              "discount_pct", "price_ratio", "event_code", "event_offset"] + LAG_FEATS
+    CATS = ("pid_code", "cat_code", "event_code")
 
     def __init__(self, horizon):
         self.h = horizon
 
-    def _prep(self, full):
-        full = full.copy()
+    def prepare(self, hist, fut):
+        self.pid_map = {p: i for i, p in enumerate(sorted(hist.product_id.unique()))}
+        self.cat_map = {c: i for i, c in enumerate(sorted(hist.category.unique()))}
+        self.ev_map = {e: i for i, e in enumerate(sorted(set(hist.event_key) - {""}))}
+        self.med_price = hist.groupby("product_id")["price"].median()
+        full = pd.concat([hist, fut.assign(quantity=np.nan, qty_clean=np.nan, stockout=0)], ignore_index=True)
         full["dom"] = full.date.dt.day
         full["pid_code"] = full.product_id.map(self.pid_map).fillna(-1)
         full["cat_code"] = full.category.map(self.cat_map).fillna(-1)
@@ -234,25 +253,56 @@ class GBMModel:
         full.loc[full.event_bucket == "", "event_code"] = -1
         full["price_ratio"] = (full.price / full.product_id.map(self.med_price)).fillna(1) \
             * np.where(full.quantity.isna(), 1 - full.discount_pct / 100, 1)
-        return lag_features(full, self.h)
-
-    def fit_predict(self, hist, fut):
-        self.pid_map = {p: i for i, p in enumerate(sorted(hist.product_id.unique()))}
-        self.cat_map = {c: i for i, c in enumerate(sorted(hist.category.unique()))}
-        self.ev_map = {e: i for i, e in enumerate(sorted(set(hist.event_key) - {""}))}
-        self.med_price = hist.groupby("product_id")["price"].median()
-        full = pd.concat([hist, fut], ignore_index=True)
-        full = self._prep(full)
+        full = lag_features(full, self.h)
         tr = full[full.quantity.notna() & (full.stockout == 0) & full.lag_h.notna()]
-        cats = [f in ("pid_code", "cat_code", "event_code") for f in self.FEATS]
-        self.m = HistGradientBoostingRegressor(loss="poisson", learning_rate=0.06, max_iter=400, max_leaf_nodes=31,
-                                               min_samples_leaf=20, l2_regularization=1.0,
-                                               categorical_features=cats, random_state=0)
-        X = tr[self.FEATS].astype(float)
-        self.m.fit(X, tr.qty_clean)
         te = full[full.quantity.isna()]
-        pred = np.clip(self.m.predict(te[self.FEATS].astype(float)), 0, None)
-        return pd.Series(pred, index=pd.MultiIndex.from_frame(te[["product_id", "date"]]))
+        self.Xtr, self.ytr = tr[self.FEATS].astype(float), tr.qty_clean.values
+        self.Xte = te[self.FEATS].astype(float)
+        self.idx = pd.MultiIndex.from_frame(te[["product_id", "date"]])
+        return self
+
+    def _series(self, pred):
+        return pd.Series(np.clip(pred, 0, None), index=self.idx)
+
+    def fit_predict(self, engine="hgb"):
+        cats = [f in self.CATS for f in self.FEATS]
+        if engine == "hgb":
+            m = HistGradientBoostingRegressor(loss="poisson", learning_rate=0.06, max_iter=400, max_leaf_nodes=31,
+                                              min_samples_leaf=20, l2_regularization=1.0, categorical_features=cats, random_state=0)
+        elif engine == "xgb" and _xgb:
+            m = _xgb.XGBRegressor(objective="count:poisson", n_estimators=400, learning_rate=0.06, max_depth=6,
+                                  min_child_weight=5, subsample=0.8, colsample_bytree=0.8, reg_lambda=1.0,
+                                  tree_method="hist", random_state=0, n_jobs=-1, verbosity=0)
+        elif engine == "lgbm" and _lgb:
+            m = _lgb.LGBMRegressor(objective="poisson", n_estimators=400, learning_rate=0.06, num_leaves=31,
+                                   min_child_samples=20, subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+                                   reg_lambda=1.0, random_state=0, n_jobs=-1, verbose=-1)
+        else:
+            raise ValueError(f"engine {engine} not available")
+        m.fit(self.Xtr, self.ytr)
+        return self._series(m.predict(self.Xte))
+
+    def quantiles(self, qs=(0.1, 0.5, 0.9)):
+        """Probabilistic forecast: one HGB model per quantile (pinball / quantile loss)."""
+        cats = [f in self.CATS for f in self.FEATS]
+        out = {}
+        for q in qs:
+            m = HistGradientBoostingRegressor(loss="quantile", quantile=q, learning_rate=0.06, max_iter=300, max_leaf_nodes=31,
+                                              min_samples_leaf=20, l2_regularization=1.0, categorical_features=cats, random_state=0)
+            m.fit(self.Xtr, self.ytr)
+            out[f"q{int(q * 100)}"] = np.clip(m.predict(self.Xte), 0, None)
+        df = pd.DataFrame(out, index=self.idx)
+        cols = sorted(df.columns, key=lambda c: int(c[1:]))     # enforce monotone quantiles
+        df[cols] = np.sort(df[cols].values, axis=1)
+        return df
+
+class GBMModel:
+    """Backwards-compatible wrapper (HistGradientBoosting point forecast)."""
+    name = "gbm"
+    def __init__(self, horizon):
+        self.h = horizon
+    def fit_predict(self, hist, fut):
+        return MLSuite(self.h).prepare(hist, fut).fit_predict("hgb")
 
 # ------------------------------------------------------------------ baselines
 def baseline_predictions(hist, fut):

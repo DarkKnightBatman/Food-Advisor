@@ -128,7 +128,7 @@ export function preprocess({ sales, inventory, snapshot, calendar }, horizonPad 
   }
   Object.assign(q, { invalid_dates: badDate, missing_quantity: missQty, negative_quantity: negQty,
                      missing_price: missPrice, invalid_price: badPrice });
-  const maxDisc = Math.max(0, ...recs.map((r) => r.disc));
+  let maxDisc = 0; for (const r of recs) if (r.disc > maxDisc) maxDisc = r.disc;     // loop: spread overflows on large files
   if (maxDisc > 0 && maxDisc <= 1) recs.forEach((r) => (r.disc *= 100));
   recs.forEach((r) => { if (r.promo && !r.disc) r.disc = 10; });
 
@@ -141,8 +141,8 @@ export function preprocess({ sales, inventory, snapshot, calendar }, horizonPad 
     else { e.qty += r.qty; if (r.price != null) e.price = e.price == null ? r.price : (e.price * e.n + r.price) / (e.n + 1);
            e.promo = Math.max(e.promo, r.promo); e.disc = Math.max(e.disc, r.disc); e.n++; }
   }
-  const lastDay = Math.max(...recs.map((r) => r.d));
-  const firstDay = Math.min(...recs.map((r) => r.d));
+  let lastDay = -Infinity, firstDay = Infinity;
+  for (const r of recs) { if (r.d > lastDay) lastDay = r.d; if (r.d < firstDay) firstDay = r.d; }
 
   // inventory history (optional) -> stock-out flags, supplier history, product master
   let invRows = null, im = {};
@@ -176,7 +176,7 @@ export function preprocess({ sales, inventory, snapshot, calendar }, horizonPad 
   for (const P of byP.values()) {
     const ds = [...P.days.keys()].sort((a, b) => a - b);
     const start = ds[0];
-    const lastSale = Math.max(...ds.filter((d) => P.days.get(d).qty > 0), -Infinity);
+    let lastSale = -Infinity; for (const d of ds) if (P.days.get(d).qty > 0 && d > lastSale) lastSale = d;
     if (lastSale < lastDay - 60) { discontinued.push(P.pid); continue; }
     const n = lastDay - start + 1;
     const s = { pid: P.pid, name: P.name, cat: P.cat, start, n, qty: new Float64Array(n), price: new Float64Array(n),
@@ -197,6 +197,14 @@ export function preprocess({ sales, inventory, snapshot, calendar }, horizonPad 
   }
   q.filled_missing_days = filled; q.discontinued_products = discontinued;
 
+  // store-closed days: whole store sells nothing (e.g. Sundays/holidays in real data) -> not stock-outs
+  const totByDay = new Map();
+  for (const s of series) for (let i = 0; i < s.n; i++) totByDay.set(s.start + i, (totByDay.get(s.start + i) || 0) + s.qty[i]);
+  const closedSet = new Set(series.length >= 3 ? [...totByDay].filter(([, v]) => v <= 0).map(([d]) => d) : []);
+  const closedAt = (s, i) => closedSet.has(s.start + i);
+  const recentDays = [...totByDay.keys()].filter((d) => d > lastDay - 56);
+  const closedDow = [0, 1, 2, 3, 4, 5, 6].filter((w) => { const ds = recentDays.filter((d) => dow(d) === w); return ds.length && ds.filter((d) => closedSet.has(d)).length / ds.length >= 0.75; });
+  q.closed_days = closedSet.size; report.closedDow = closedDow;
   // stock-outs: inventory history if available, else statistical zero-run heuristic
   let source = "heuristic";
   for (const s of series) {
@@ -208,19 +216,23 @@ export function preprocess({ sales, inventory, snapshot, calendar }, horizonPad 
         if ((r.closing != null && r.closing <= 0) || r.avail === "N" || r.avail === "0" || r.avail === "F") s.stockout[i] = 1;
       }
     } else if (!s.stockout.some((x) => x)) {
-      // a run of zero-sales days is a likely stock-out when P(all zero | recent rate) < 1%
-      let i = 0; const pos = [];
+      // a run of zero-sales days is a likely stock-out when P(all zero | recent rate) < 1%.
+      // rate = mean of the previous 28 OPEN days, zeros included (slow sellers legitimately have many zero days)
+      let i = 0;
+      // empirical zero-day probability over the previous 28 open days (robust to lumpy demand)
+      const p0At = (k) => { let z = 0, c = 0; for (let j = k - 1; j >= 0 && c < 28; j--) { if (!closedAt(s, j)) { z += s.qty[j] === 0 ? 1 : 0; c++; } } return c >= 7 ? Math.min(0.98, Math.max(0.02, (z + 0.5) / (c + 1))) : 1; };
       while (i < s.n) {
-        if (s.qty[i] > 0) { pos.push(s.qty[i]); i++; continue; }
-        let j = i; while (j < s.n && s.qty[j] === 0) j++;
-        const recent = pos.slice(-28); const rate = recent.length >= 7 ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
-        if (rate > 0 && Math.exp(-rate * (j - i)) < 0.01) for (let k = i; k < j; k++) s.stockout[k] = 1;
+        if (s.qty[i] > 0 || closedAt(s, i)) { i++; continue; }
+        let j = i; while (j < s.n && s.qty[j] === 0 && !closedAt(s, j)) j++;
+        const p0 = p0At(i);
+        if (p0 < 1 && Math.pow(p0, j - i) < 0.01) for (let k = i; k < j; k++) s.stockout[k] = 1;
         i = j;
       }
     }
   }
   q.stockout_source = source;
   q.stockout_days = series.reduce((a, s) => a + s.stockout.reduce((x, y) => x + y, 0), 0);
+  for (const s of series) { s.closedDow = closedDow; for (let i = 0; i < s.n; i++) if (closedAt(s, i)) s.stockout[i] = 1; }   // exclude closed days
 
   // anomalies: robust z vs centred same-weekday rolling median (9 same weekdays)
   let anom = 0;

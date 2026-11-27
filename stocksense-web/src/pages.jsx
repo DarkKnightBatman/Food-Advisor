@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { LineChart, BarChart, Donut, Scatter, Waterfall, Gauge, fmtDate } from "./charts.jsx";
 import { STATUS, Badge, Card, KPI, RiskBar, Seg, Slider, ProductPicker, Table, Callout, inr, inrShort, pct, n0, n1, downloadCSV } from "./ui.jsx";
-import { whatIf, zFor } from "./engine/decide.js";
+import { whatIf, zFor, festivalList, serviceFrontier } from "./engine/decide.js";
 import { fromDay, dow } from "./engine/data.js";
 import { Ico } from "./icons.jsx";
+import { REAL } from "./realResults.js";
 
 const DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -122,7 +123,7 @@ export function Forecast({ R, pid, setPid }) {
         <div className="row"><ProductPicker recs={R.recs} value={pid} onChange={setPid} /><Seg options={[7, 14, 28].map((v) => ({ value: v, label: v + "d" }))} value={hz} onChange={setHz} /></div></div>
       <div className="kpis">
         <KPI label={`Expected demand · next ${hz} days`} value={`${n0(tot)} units`} sub={`≈ ${inrShort(tot * rec.price)} revenue`} tone="blue" />
-        <KPI label="Average per day" value={n1(tot / hz)} sub={`80% range ${n0(Math.max(0, tot - 1.2816 * sdT))}–${n0(tot + 1.2816 * sdT)} total`} />
+        <KPI label="Probabilistic total (P10 · P50 · P90)" value={<span className="sm-v">{n0(Math.max(0, tot - 1.2816 * sdT))} · {n0(tot)} · {n0(tot + 1.2816 * sdT)}</span>} sub={`avg ${n1(tot / hz)}/day · P95 = ${n0(tot + 1.645 * sdT)} (service-level stock)`} />
         <KPI label="Trend vs prior 4 weeks" value={`${p.trend >= 0 ? "+" : ""}${p.trend.toFixed(0)}%`} sub="special effects removed" />
         <KPI label="Backtest error (WAPE)" value={rec.wape != null ? `${rec.wape.toFixed(0)}%` : "–"} sub={`naive: ${pp.seasonal_naive ? pp.seasonal_naive.WAPE.toFixed(0) + "%" : "–"}`} />
         <KPI label="Status" value={<Badge status={rec.status} />} sub={rec.action} />
@@ -133,7 +134,7 @@ export function Forecast({ R, pid, setPid }) {
           { name: "Stock-out day (excluded from training)", color: C.red, marker: "x", noTip: true, points: historyPoints(s, from, R.lastDay, "qty", (i) => s.stockout[i]) },
           { name: "Unusual spike", color: C.purple, marker: "dot", noTip: true, points: historyPoints(s, from, R.lastDay, "qty", (i) => s.anomaly[i]) },
           { name: "Promo day", color: C.amber, marker: "diamond", noTip: true, points: historyPoints(s, from, R.lastDay, "qty", (i) => s.promo[i]) },
-          { name: "Forecast (80% range)", color: C.fc, points: fH.map((x) => ({ x: x.d, y: x.forecast })), width: 2.6, band }]} />
+          { name: "Forecast P50 (band = P10–P90)", color: C.fc, points: fH.map((x) => ({ x: x.d, y: x.forecast })), width: 2.6, band }]} />
       </Card>
       <div className="grid g-2">
         <Card title="How one day's forecast is built" sub="Base level × weekday × season × promo × event"
@@ -165,7 +166,7 @@ export function Forecast({ R, pid, setPid }) {
             { key: "WAPE", label: "WAPE", align: "right", render: (r) => <b>{r.WAPE.toFixed(1)}%</b> },
             { key: "MAE", label: "MAE", align: "right", render: (r) => r.MAE.toFixed(1) },
             { key: "Bias", label: "Bias", align: "right", render: (r) => `${r.Bias >= 0 ? "+" : ""}${r.Bias.toFixed(1)}%` }]} />
-          <Callout tone="info" icon="🧪" title="Offline ML benchmark">A gradient-boosting model (scikit-learn, Poisson loss) was trained in our Python pipeline as a check. On the demo data it reached 35.0% WAPE vs 35.7% for this explainable model. We ship the explainable model in the browser: almost the same accuracy, every number explainable, no server needed. <a className="link" href="https://food-advisor.streamlit.app" target="_blank" rel="noreferrer">Open the Python ML lab ↗</a></Callout>
+          <Callout tone="info" icon="🧪" title="Offline ML benchmark">A gradient-boosting model (scikit-learn, Poisson loss) was trained in our Python pipeline as a check. On the demo data it reached 35.0% WAPE vs 35.7% for this explainable model. We ship the explainable model in the browser: almost the same accuracy, every number explainable, no server needed. <a className="link" href="https://stocksense-ai.streamlit.app" target="_blank" rel="noreferrer">Open the Python ML lab ↗</a></Callout>
         </div>
       </Card>
     </div>);
@@ -324,7 +325,8 @@ export function Explain({ R, pid, setPid }) {
 // =================================================================== WHAT-IF
 export function WhatIf({ R, pid, setPid }) {
   const { s, rec } = useCtx(R, pid);
-  const [o, setO] = useState({ demandPct: 0, delay: 0, service: R.service, stock: null, promoPct: 0, promoDays: 7 });
+  const [o, setO] = useState({ demandPct: 0, delay: 0, service: R.service, stock: null, promoPct: 0, promoDays: 7, festival: "", festivalIn: 10 });
+  const fests = useMemo(() => festivalList(R), [R]);
   const set = (k) => (v) => setO((x) => ({ ...x, [k]: v }));
   const res = useMemo(() => whatIf(R, pid, { ...o, stock: o.stock ?? s.stock }), [R, pid, o, s]);
   const sc = res.rec;
@@ -332,7 +334,7 @@ export function WhatIf({ R, pid, setPid }) {
     ["Order quantity", rec.qty, sc.qty, (v) => n0(v), false], ["Forecast (lead + cover)", rec.f_ltc, sc.f_ltc, n0, null],
     ["Stock-out risk before delivery", rec.risk_lt, sc.risk_lt, (v) => pct(v), true], ["Days of cover", rec.days_cover, sc.days_cover, n1, false],
     ["Safety stock", rec.ss, sc.ss, n0, null], ["Order value", rec.order_value, sc.order_value, inr, null]];
-  const reset = () => setO({ demandPct: 0, delay: 0, service: R.service, stock: null, promoPct: 0, promoDays: 7 });
+  const reset = () => setO({ demandPct: 0, delay: 0, service: R.service, stock: null, promoPct: 0, promoDays: 7, festival: "", festivalIn: 10 });
   return (
     <div className="page">
       <div className="page-h"><div><h1>What-if Simulator</h1><p>Change the assumptions and the same engine recalculates instantly</p></div>
@@ -345,6 +347,11 @@ export function WhatIf({ R, pid, setPid }) {
           <Slider label="Current stock" value={o.stock ?? s.stock} min={0} max={Math.max(50, Math.round(s.stock * 3 + rec.f_ltc))} onChange={set("stock")} fmt={n0} />
           <Slider label="Run a new promotion" value={o.promoPct} min={0} max={40} step={5} onChange={set("promoPct")} fmt={(v) => (v ? `${v}% off` : "none")} />
           {o.promoPct > 0 && <Slider label="Promotion length" value={o.promoDays} min={1} max={14} onChange={set("promoDays")} fmt={(v) => `${v} days`} />}
+          <label className="field">Simulate a festival / event
+            <select className="picker" value={o.festival} onChange={(e) => set("festival")(e.target.value)}>
+              <option value="">None</option>{fests.map((f) => <option key={f} value={f}>{f}</option>)}</select></label>
+          {o.festival && <Slider label="Festival falls in" value={o.festivalIn} min={1} max={28} onChange={set("festivalIn")} fmt={(v) => `${v} days (${fmtDate(R.lastDay + v)})`}
+            hint="Uses this product's learned effect for that festival (7 days before → day after); category median if never seen" />}
         </Card>
         <div>
           <div className="whatif-head"><Badge status={rec.status} /><span className="arrow">→</span><Badge status={sc.status} /><span className="muted">{sc.action}</span></div>
@@ -419,6 +426,14 @@ export function Proof({ R, pid, setPid }) {
         <KPI label="Fill rate" value={pct(s.fill, 1)} delta={`+${(100 * (s.fill - b.fill)).toFixed(1)} pts`} deltaGood sub={`was ${pct(b.fill, 1)}`} />
         <KPI label="Cost saving in period" value={inrShort(S.saving)} sub={`${inrShort(b.total)} → ${inrShort(s.total)}`} tone="green" />
       </div>
+      <div className="kpis k4">
+        <KPI label="Inventory turnover (annualised)" value={`${s.turnover.toFixed(1)}×`} delta={`${s.turnover >= b.turnover ? "+" : ""}${(s.turnover - b.turnover).toFixed(1)}×`} deltaGood={s.turnover >= b.turnover} sub={`was ${b.turnover.toFixed(1)}×`} />
+        <KPI label="Holding cost" value={inrShort(s.holding)} delta={`${s.holding <= b.holding ? "−" : "+"}${Math.abs(100 * (s.holding - b.holding) / b.holding).toFixed(0)}%`} deltaGood={s.holding <= b.holding} sub={`was ${inrShort(b.holding)}`} />
+        <KPI label="Waste cost" value={inrShort(s.waste)} delta={`${s.waste <= b.waste ? "−" : "+"}${Math.abs(100 * (s.waste - b.waste) / b.waste).toFixed(0)}%`} deltaGood={s.waste <= b.waste} sub={`was ${inrShort(b.waste)}`} />
+        <KPI label="Lost margin" value={inrShort(s.lost_margin)} delta={`−${(100 * (b.lost_margin - s.lost_margin) / b.lost_margin).toFixed(0)}%`} deltaGood sub={`was ${inrShort(b.lost_margin)}`} />
+      </div>
+      <Frontier R={R} />
+      <RealData />
       <div className="grid g-2">
         <Card title="₹ impact by cost component" sub="Lost margin + waste + holding cost = total cost">
           <BarChart fmt={inrShort} keys={[{ key: "b", name: "Old store policy", color: C.grey }, { key: "s", name: "StockSense", color: C.fc }]}
@@ -467,6 +482,59 @@ export function Proof({ R, pid, setPid }) {
       </Card>
       <Callout tone="info" icon="📋" title="Assumptions">Both policies start with 7 days of stock and face identical demand and supplier delays (sampled from each product's real delivery record). Unmet demand is lost. Stock is sold oldest-first. Holding cost 25%/year of unit cost; lost margin = lost units × (price − cost); waste = expired × cost.</Callout>
     </div>);
+}
+
+// genuinely unseen real data (Kaggle Store Item Demand, evaluated offline with the identical untuned pipeline)
+function RealData() {
+  const r = REAL;
+  if (!r) return null;
+  const rows = r.models.map((m) => ({ key: m.label, ...m }));
+  const best = r.models[0], naive = r.models.find((m) => m.key === "seasonal_naive");
+  return (
+    <Card title="Validated on real, unseen data" sub={r.source}>
+      <Callout tone="info" icon="check" title={`On real retail data, the best model is ${(100 * (naive.wape - best.wape) / naive.wape).toFixed(0)}% more accurate than seasonal-naive`}>
+        {r.protocol} {r.stores > 1 ? `Averaged over ${r.stores} stores × ${r.items} items.` : ""}</Callout>
+      <div className="grid g-2 tight">
+        <BarChart fmt={(v) => v.toFixed(1) + "%"} keys={[{ key: "v", name: "WAPE", color: C.fc }]} colorFn={(d) => (d.base ? C.grey : C.fc)}
+          data={r.models.map((m) => ({ label: m.short, base: m.key.includes("naive") || m.key.includes("ma_"), values: { v: m.wape } }))} />
+        <Table dense rows={rows} columns={[
+          { key: "label", label: "Model", render: (m) => <b>{m.label}</b> }, { key: "wape", label: "WAPE", align: "right", render: (m) => m.wape.toFixed(1) + "%" },
+          { key: "vs", label: "vs naive", align: "right", render: (m) => { if (m.key === "seasonal_naive") return "–"; const d = (100 * (naive.wape - m.wape)) / naive.wape;
+            return <span className={d >= 0 ? "green" : "red"}>{Math.abs(d).toFixed(0)}% {d >= 0 ? "better" : "worse"}</span>; } }]} />
+      </div>
+      {r.browser && <Callout tone="info" icon="zap" title={`In this browser app: ${r.browser.wape_factor}% WAPE vs ${r.browser.wape_naive}% for seasonal-naive, analysed in ${r.browser.seconds}s`}>
+        Test it live: {r.browser.note}. Upload it under Data &amp; Assumptions.</Callout>}
+      <p className="muted xs">{r.intervals} Reproduce: <code>python stocksense_ml/evaluate_external.py --data train.csv --store 1</code> · all stores: <code>evaluate_all_stores.py</code>.</p>
+    </Card>);
+}
+
+// service-level trade-off: run the same replay at several service targets (computed after first paint)
+function Frontier({ R }) {
+  const [F, setF] = useState(null);
+  React.useEffect(() => { setF(null); const t = setTimeout(() => setF(serviceFrontier(R)), 60); return () => clearTimeout(t); }, [R]);
+  const b = R.sim.baseline;
+  return (
+    <Card title="Service level vs inventory: the trade-off curve" sub="The same 56-day replay at 7 service targets. Pick the point that fits the store's strategy">
+      {!F ? <div className="empty"><span className="mini-spin" /> Running 7 replays on this device…</div> : <>
+      {(() => { const d = F.find((f) => f.fill >= b.fill && f.inv_value <= b.inv_value && f.holding <= b.holding && f.turnover >= b.turnover);
+        return d ? <Callout tone="info" icon="check" title={`At ${Math.round(d.service * 100)}% service, StockSense beats the old rule on every metric at once`}>
+          Fill rate {pct(b.fill, 1)} → <b>{pct(d.fill, 1)}</b> · average stock {inrShort(b.inv_value)} → <b>{inrShort(d.inv_value)}</b> ·
+          turnover {b.turnover.toFixed(1)}× → <b>{d.turnover.toFixed(1)}×</b> · holding cost {inrShort(b.holding)} → <b>{inrShort(d.holding)}</b> ·
+          waste {inrShort(b.waste)} → <b>{inrShort(d.waste)}</b> · total cost {inrShort(b.total)} → <b>{inrShort(d.total)}</b>.
+          Higher targets buy even fewer stock-outs with more stock.</Callout> : null; })()}
+      <div className="grid g-3-2 tight">
+        <LineChart height={260} xFmt={(v) => inrShort(v)} yLabel="fill rate %" yMin={Math.floor(Math.min(100 * b.fill, ...F.map((f) => 100 * f.fill)) - 1)} series={[
+          { name: "StockSense at 70–98% service", color: C.fc, width: 2.6, points: F.map((f) => ({ x: f.inv_value, y: 100 * f.fill })) },
+          { name: "StockSense points", color: C.fc, marker: "dot", noLegend: true, points: F.map((f) => ({ x: f.inv_value, y: 100 * f.fill })) },
+          { name: "Old store policy", color: C.red, marker: "diamond", points: [{ x: b.inv_value, y: 100 * b.fill }] }]} />
+        <Table dense rows={[...F.map((f) => ({ key: f.service, name: `StockSense ${Math.round(f.service * 100)}%`, ...f })), { key: "b", name: "Old store policy", ...b }]} columns={[
+          { key: "name", label: "Policy", render: (r) => <b>{r.name}</b> }, { key: "fill", label: "Fill", align: "right", render: (r) => pct(r.fill, 1) },
+          { key: "inv_value", label: "Avg stock ₹", align: "right", render: (r) => inrShort(r.inv_value) },
+          { key: "turnover", label: "Turns", align: "right", render: (r) => r.turnover.toFixed(1) + "×" },
+          { key: "total", label: "Total cost", align: "right", render: (r) => inrShort(r.total) }]} />
+      </div></>}
+      <p className="muted xs">Each point is a full history replay (weekly refits, no leakage). Higher service → fewer empty shelves but more stock held. The old fixed rule sits below the curve: for the same stock it serves fewer customers.</p>
+    </Card>);
 }
 
 // =================================================================== DATA & ASSUMPTIONS
@@ -531,7 +599,7 @@ export function DataPage({ R, onFiles, onDemo, settings, setSettings, busy }) {
             <Table dense rows={[
               ["Duplicate rows removed", q.duplicate_rows], ["Missing prices (filled from nearby days)", q.missing_price], ["Negative / invalid quantities removed", q.negative_quantity],
               ["Invalid dates removed", q.invalid_dates], ["Invalid prices", q.invalid_price], ["Missing days filled as zero sales", q.filled_missing_days],
-              ["Products without inventory data", q.products_without_inventory], ["Discontinued products (excluded)", `${q.discontinued_products.length} ${q.discontinued_products.join(", ")}`]]
+              ["Products without inventory data", q.products_without_inventory], ["Store-closed days (not stock-outs)", q.closed_days ?? 0], ["Discontinued products (excluded)", `${q.discontinued_products.length} ${q.discontinued_products.join(", ")}`]]
               .map(([k, v]) => ({ key: k, k, v }))} columns={[{ key: "k", label: "Check" }, { key: "v", label: "Count", align: "right", render: (r) => <b>{r.v}</b> }]} />
           </Card>
           <Card title="Detected column mapping" sub="How each file's columns were understood">

@@ -131,8 +131,9 @@ export function factorDay(p, s, cal, d, promoOverride) {
   const f_season = p.month[month(d) - 1] / p.month[p.lastMonth - 1];
   const f_promo = 1 + p.elasticity * disc * (disc > 0 ? 1 : 0);
   const f_event = c.bucket ? p.events[`${c.eventKey}|${c.bucket}`] ?? 1 : 1;
+  const closed = s.closedDow?.includes(dow(d)) ? 1 : 0;           // store normally closed that weekday
   return { d, level: p.level, f_dow, f_season, f_promo, f_event, disc, eventKey: c.eventKey, bucket: c.bucket,
-           weekend: c.weekend, forecast: p.level * f_dow * f_season * f_promo * f_event };
+           weekend: c.weekend, closed, forecast: closed ? 0 : p.level * f_dow * f_season * f_promo * f_event };
 }
 export function forecastProduct(P, s, cal, from, h, promoFn) {
   const p = P[s.pid]; if (!p) return [];

@@ -36,7 +36,7 @@ def pct(x): return f"{100 * x:.0f}%"
 # ------------------------------------------------------------------ sidebar: data + settings
 st.sidebar.title("📦 StockSense AI")
 st.sidebar.caption("Predict. Prevent. Replenish. · Python ML lab")
-st.sidebar.markdown("[🚀 Open the main app (React, runs in the browser) ↗](https://darkknightbatman.github.io/Food-Advisor/)")
+st.sidebar.markdown("[🚀 Open the main app (React, runs in the browser) ↗](https://darkknightbatman.github.io/stocksense-ai/)")
 source = st.sidebar.radio("Data source", ["Demo dataset (folder)", "Upload 3 CSVs", "Upload one sales file"], index=0)
 files, folder = {}, None
 if source == "Demo dataset (folder)":
@@ -224,7 +224,8 @@ elif page == "📈 Demand Forecast":
 
     st.markdown("#### Model comparison for this product")
     a, b = st.columns([2, 1])
-    mf = fH.melt(id_vars="date", value_vars=["factor", "gbm", "ensemble", "seasonal_naive"], var_name="model")
+    mcols = [c for c in ["factor", "gbm", "xgboost", "lightgbm", "ensemble", "seasonal_naive"] if c in fH.columns]
+    mf = fH.melt(id_vars="date", value_vars=mcols, var_name="model")
     a.plotly_chart(px.line(mf, x="date", y="value", color="model", title="Each model's forecast"),
                    use_container_width=True)
     per = R["per"][R["per"].product_id == pid][["model", "WAPE", "MAE", "RMSE", "Bias"]].round(1).sort_values("WAPE")
@@ -383,12 +384,12 @@ elif page == "📊 Proof: Backtest & Impact":
                           labels={"index": "", "value": "₹", "variable": ""},
                           color_discrete_sequence=["#90A4AE", "#1976D2"]), use_container_width=True)
     m = R["comp"]
-    b.plotly_chart(px.bar(m, x="model", y="WAPE", color="target", barmode="group",
+    b.plotly_chart(px.bar(m, x="label", y="WAPE", color="target", barmode="group",
                           title="Forecast accuracy (WAPE, lower is better)", text_auto=".1f"), use_container_width=True)
     st.markdown("#### Actual vs predicted (rolling backtest)")
     pid = st.selectbox("Product", rec.product_id, format_func=label)
     bt = R["bt"][R["bt"].product_id == pid]
-    ycols = ["quantity", "ensemble", "factor", "gbm", "seasonal_naive"] + (["true_demand"] if "true_demand" in bt else [])
+    ycols = [c for c in ["quantity", "ensemble", "factor", "gbm", "xgboost", "lightgbm", "seasonal_naive", "true_demand"] if c in bt.columns]
     st.plotly_chart(px.line(bt.melt(id_vars="date", value_vars=ycols), x="date", y="value", color="variable",
                             title="Backtest forecasts made without seeing these days"), use_container_width=True)
     st.markdown("#### By product")
@@ -400,6 +401,28 @@ elif page == "📊 Proof: Backtest & Impact":
     with st.expander("Simulation assumptions"):
         for x in S["assumptions"]: st.markdown(f"- {x}")
     st.dataframe(m, hide_index=True, use_container_width=True)
+    st.caption("Engines compared in this run: " + ", ".join(R.get("engines", ["HistGradientBoosting"])) +
+               ". XGBoost / LightGBM appear automatically when installed (see requirements.txt).")
+    _rep = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "external_eval")
+    if os.path.exists(os.path.join(_rep, "train_report.md")):
+        st.markdown("#### ✅ Validated on real, unseen data (Kaggle Store Item Demand)")
+        st.markdown(open(os.path.join(_rep, "train_report.md")).read().split("\n", 1)[1])
+        if os.path.exists(os.path.join(_rep, "train_all_stores.csv")):
+            st.markdown("**All 10 stores (WAPE %, lower is better):**")
+            st.dataframe(pd.read_csv(os.path.join(_rep, "train_all_stores.csv")), hide_index=True, use_container_width=True)
+    st.markdown("#### Probabilistic forecasts: prediction intervals")
+    st.caption("Target: 80% of real days inside the P10–P90 interval. Pinball loss: lower is better. Checked on unseen backtest days.")
+    st.dataframe(R["intervals"], hide_index=True, use_container_width=True)
+    bpid = st.selectbox("Interval check for product", rec.product_id, format_func=label, key="ivp")
+    bb = R["bt"][R["bt"].product_id == bpid].sort_values("date")
+    figq = go.Figure()
+    figq.add_scatter(x=bb.date, y=bb.q90, line=dict(width=0), showlegend=False, hoverinfo="skip")
+    figq.add_scatter(x=bb.date, y=bb.q10, fill="tonexty", line=dict(width=0), name="HGB P10–P90", fillcolor="rgba(124,58,237,0.18)")
+    figq.add_scatter(x=bb.date, y=bb.q50, name="HGB P50 (median)", line=dict(color="#7C3AED"))
+    tcol = "true_demand" if "true_demand" in bb else "quantity"
+    figq.add_scatter(x=bb.date, y=bb[tcol], name="Actual", mode="lines+markers", line=dict(color="#111827"))
+    figq.update_layout(height=320, title="Quantile forecast vs what really happened (unseen days)", legend=dict(orientation="h"))
+    st.plotly_chart(figq, use_container_width=True)
 
 elif page == "🗂️ Data & Assumptions":
     st.title("🗂️ Data quality & assumptions")

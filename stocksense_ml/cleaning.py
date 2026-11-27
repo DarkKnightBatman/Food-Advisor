@@ -83,8 +83,21 @@ def clean_sales(sales, report, store=None):
     report["data_quality"] = q
     return daily
 
+def flag_closed(daily, report):
+    """Store-closed days (whole store sells nothing, e.g. Sundays / holidays in real data) are NOT stock-outs.
+    They are excluded from training & evaluation, and weekdays that are normally closed are forecast as zero."""
+    daily = daily.copy()
+    tot = daily.groupby("date")["quantity"].sum()
+    closed_dates = set(tot[tot <= 0].index) if daily.product_id.nunique() >= 3 else set()
+    daily["closed"] = daily.date.isin(closed_dates).astype(int)
+    last8 = tot[tot.index > tot.index.max() - pd.Timedelta(days=56)]
+    share = (last8 <= 0).groupby(last8.index.weekday).mean()
+    report["closed_weekdays"] = [int(d) for d, v in share.items() if v >= 0.75]
+    report["data_quality"]["closed_days"] = len(closed_dates)
+    return daily
+
 def flag_stockouts(daily, inv, report):
-    """Censored days. Use real inventory if present, else a statistical zero-run heuristic."""
+    """Censored days. Use real inventory if present, else a statistical zero-run heuristic (store-closed days skipped)."""
     daily = daily.copy()
     daily["stockout"] = 0
     source = "heuristic"
@@ -104,9 +117,13 @@ def flag_stockouts(daily, inv, report):
         # a run of k zero-sales days is a likely stock-out when P(k zeros | normal rate) < 1%
         out = []
         for pid, g in daily.groupby("product_id", sort=False):
-            rate = g.loc[g.quantity > 0, "quantity"].rolling(28, min_periods=7).mean().reindex(g.index).ffill().bfill()
-            p0 = poisson.pmf(0, rate.clip(lower=0.01))
-            zero = (g.quantity == 0).values
+            # empirical chance of a zero day over the previous 28 OPEN days (robust to lumpy / intermittent demand,
+            # where a Poisson assumption would wrongly flag normal zero days). A run of k zeros is a likely stock-out
+            # when p0^k < 1%.
+            openz = (g.quantity == 0).astype(float).where(g.get("closed", 0) == 0)
+            p0 = ((openz.rolling(28, min_periods=7).sum().shift(1) + 0.5) /
+                  (openz.rolling(28, min_periods=7).count().shift(1) + 1)).bfill().fillna(0.5).clip(0.02, 0.98)
+            zero = ((g.quantity == 0) & (g.get("closed", 0) == 0)).values
             flag = np.zeros(len(g), int); i = 0
             while i < len(g):
                 if zero[i]:
@@ -119,6 +136,8 @@ def flag_stockouts(daily, inv, report):
         daily["stockout"] = pd.concat(out)
     report["data_quality"]["stockout_days"] = int(daily.stockout.sum())
     report["data_quality"]["stockout_source"] = source
+    if "closed" in daily:                     # exclude closed days from training/evaluation like censored days
+        daily.loc[daily.closed == 1, "stockout"] = 1
     return daily
 
 def flag_anomalies(daily, report, z=4.0):
@@ -186,6 +205,7 @@ def quality_score(report, daily):
 
 def preprocess(sales, inv, snap, cal, report, horizon=28):
     daily = clean_sales(sales, report)
+    daily = flag_closed(daily, report)
     daily = flag_stockouts(daily, inv, report)
     daily = flag_anomalies(daily, report)
     products = build_products(daily, inv, snap, report)

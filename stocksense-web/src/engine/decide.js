@@ -191,6 +191,7 @@ export function simulate(series, cal, lastDay, sigmaRel, z, sup, truth, simDays 
       }
       const HOLD = 0.25 / 365;
       res.push({ pid: s.pid, name: s.name, cat: s.cat, policy, ...m, fill: m.sold / Math.max(m.demand, 1e-9),
+                 cogs: m.sold * s.cost, inv_value: (m.onhand_days / simDays) * s.cost,
                  avg_on_hand: m.onhand_days / simDays, holding: m.onhand_days * s.cost * HOLD,
                  lost_margin: m.lost * Math.max(s.price_now - s.cost, 0), lost_rev: m.lost * s.price_now,
                  waste: m.expired * s.cost, total: m.onhand_days * s.cost * HOLD + m.lost * Math.max(s.price_now - s.cost, 0) + m.expired * s.cost });
@@ -198,8 +199,10 @@ export function simulate(series, cal, lastDay, sigmaRel, z, sup, truth, simDays 
   }
   const tot = (pol) => {
     const rs = res.filter((r) => r.policy === pol);
-    const t = {}; for (const k of ["demand", "sold", "lost", "expired", "stockout_days", "holding", "lost_margin", "lost_rev", "waste", "total", "avg_on_hand", "orders"]) t[k] = sum(rs.map((r) => r[k]));
-    t.fill = t.sold / Math.max(t.demand, 1e-9); return t;
+    const t = {}; for (const k of ["demand", "sold", "lost", "expired", "stockout_days", "holding", "lost_margin", "lost_rev", "waste", "total", "avg_on_hand", "orders", "cogs", "inv_value"]) t[k] = sum(rs.map((r) => r[k]));
+    t.fill = t.sold / Math.max(t.demand, 1e-9);
+    t.turnover = (t.cogs / Math.max(t.inv_value, 1e-9)) * (365 / simDays);       // annualised inventory turnover
+    return t;
   };
   const b = tot("baseline"), s = tot("stocksense"), basic = tot("stocksense_basic");
   const red = (x, y) => (x ? (100 * (x - y)) / x : 0);
@@ -245,7 +248,7 @@ export function analyze(files, { horizon = 14, service = 0.95, simDays = 56, use
   onProgress("Replaying history: old policy vs StockSense…");
   const sim = simulate(series, cal, lastDay, bt.sigmaRel, zOf, sup0, truth, simDays, useSupplier);
   const R = { series, cal, lastDay, report, P, bt, sup: sup0, useSupplier, forecasts, recs, sim, z, zOf, svcOf, service, abcService,
-              horizon, H, abc };
+              horizon, H, abc, truth, simDays };
   onProgress("Industry analytics…");
   R.kpis = inventoryKPIs(series, lastDay, recs);
   R.events = eventPlan(R, 40);
@@ -258,15 +261,45 @@ export function analyze(files, { horizon = 14, service = 0.95, simDays = 56, use
 }
 
 // re-run one product with what-if changes (used by the simulator page)
-export function whatIf(R, pid, { demandPct = 0, delay = 0, service = R.svcOf?.[pid] ?? R.service, stock = null, promoPct = 0, promoDays = 0 }) {
+// learned effect of a festival on a product, per window; falls back to the category median, else 1
+export function festivalEffect(R, pid, key, bucket) {
+  const p = R.P[pid]; const own = p?.events?.[`${key}|${bucket}`];
+  if (own != null) return own;
+  const vals = R.series.filter((s) => s.cat === p.cat && R.P[s.pid]?.events?.[`${key}|${bucket}`] != null).map((s) => R.P[s.pid].events[`${key}|${bucket}`]).sort((a, b) => a - b);
+  return vals.length ? vals[vals.length >> 1] : 1;
+}
+export function festivalList(R) {
+  const k = new Set(); Object.values(R.P).forEach((p) => Object.keys(p.events || {}).forEach((x) => k.add(x.split("|")[0])));
+  return [...k].sort();
+}
+export function whatIf(R, pid, { demandPct = 0, delay = 0, service = R.svcOf?.[pid] ?? R.service, stock = null, promoPct = 0, promoDays = 0,
+                               festival = "", festivalIn = 7 }) {
   const s = R.series.find((x) => x.pid === pid);
   const p = R.P[pid];
   const promoFn = promoPct > 0 ? (d) => (d - R.lastDay <= promoDays ? promoPct : undefined) : undefined;
   let fc = forecastProduct(R.P, s, R.cal, R.lastDay, R.H, promoFn);
+  if (festival) {                       // inject a festival on day `festivalIn` using this product's learned effects
+    const day0 = R.lastDay + festivalIn;
+    const B = (o) => (o >= -7 && o <= -4 ? "pre_4_7" : o >= -3 && o <= -1 ? "pre_1_3" : o === 0 ? "day" : o === 1 ? "after" : "");
+    fc = fc.map((x) => { const b = B(x.d - day0); if (!b) return x;
+      const f = festivalEffect(R, pid, festival, b);
+      return { ...x, f_event: x.f_event * f, eventKey: festival, bucket: b, forecast: x.forecast * f }; });
+  }
   fc = fc.map((x) => ({ ...x, forecast: x.forecast * (1 + demandPct / 100) }));
   const sup = R.useSupplier ? R.sup[pid] : { ...R.sup[pid], sdLT: 0 };
   const rec = recommendOne(s, fc, R.bt.sigmaRel[pid] ?? p.sigmaIn, zFor(service), sup, R.lastDay,
                            { lead: s.lead + delay, stock: stock ?? s.stock });
   rec.trend = p.trend; rec.abc = R.abc[pid].abc; rec.cls = R.abc[pid].cls; rec.service = service; rec.reasons = explain(rec, fc, p, sup);
   return { rec, fc };
+}
+
+// ---------- service-level trade-off (efficient frontier): same replay at several service targets
+export function serviceFrontier(R, levels = [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.98]) {
+  return levels.map((sl) => {
+    const zz = zFor(sl);
+    const sim = simulate(R.series, R.cal, R.lastDay, R.bt.sigmaRel, zz, R.sup, R.truth, R.simDays || 56, R.useSupplier);
+    const t = sim.stocksense;
+    return { service: sl, fill: t.fill, stockout_days: t.stockout_days, inv_value: t.inv_value, holding: t.holding, waste: t.waste,
+             lost_margin: t.lost_margin, total: t.total, turnover: t.turnover };
+  });
 }

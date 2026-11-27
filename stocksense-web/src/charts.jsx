@@ -21,7 +21,7 @@ export const fmtDate = (d) => new Date(d * 86400000).toLocaleDateString("en-IN",
 
 // ------------------------------------------------------------------ time-series line chart
 // series: [{name, color, points:[{x,y}], dash, width, band:[{x,lo,hi}], markers:[{x,y,label}], marker:'x'|'dot'|'diamond'}]
-export function LineChart({ series, height = 320, vlines = [], today, yLabel, xFmt = fmtDate }) {
+export function LineChart({ series, height = 320, vlines = [], today, yLabel, xFmt = fmtDate, yMin }) {
   const [wrap, W] = useWidth();
   const H = height, m = { t: 16, r: 18, b: 34, l: 52 };
   const [hover, setHover] = useState(null);
@@ -29,7 +29,8 @@ export function LineChart({ series, height = 320, vlines = [], today, yLabel, xF
   const all = series.flatMap((s) => [...(s.points || []), ...(s.band || []).flatMap((b) => [{ x: b.x, y: b.hi }, { x: b.x, y: b.lo }])]);
   if (!all.length) return <div className="empty" ref={wrap}>No data</div>;
   const x = scaleLinear().domain([min(all, (p) => p.x), max(all, (p) => p.x)]).range([m.l, W - m.r]);
-  const y = scaleLinear().domain([0, (max(all, (p) => p.y) || 1) * 1.08]).nice().range([H - m.b, m.t]);
+  const yTop = max(all, (p) => p.y) || 1;
+  const y = scaleLinear().domain(yMin == null ? [0, yTop * 1.08] : [yMin, yTop + (yTop - yMin) * 0.08]).nice().range([H - m.b, m.t]);
   const ln = line().x((p) => x(p.x)).y((p) => y(p.y)).curve(curveMonotoneX);
   const ar = area().x((p) => x(p.x)).y0((p) => y(p.lo)).y1((p) => y(p.hi)).curve(curveMonotoneX);
   const ticks = x.ticks(Math.max(3, Math.floor(W / 110)));

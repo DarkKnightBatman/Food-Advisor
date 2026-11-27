@@ -10,3 +10,9 @@ node_modules/
 stocksense-web/dist/
 stocksense-web/dist-single/
 stocksense-web/src/demoData.js
+
+# real datasets (Kaggle licence: do not redistribute)
+train.csv
+test.csv
+*.zip
+external_eval/*_report.md.bak

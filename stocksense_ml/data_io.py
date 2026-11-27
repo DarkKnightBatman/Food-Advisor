@@ -14,7 +14,7 @@ import numpy as np, pandas as pd
 # ------------------------------------------------------------------ column aliases
 ALIASES = {
     "date":         ["date", "day", "orderdate", "salesdate", "transactiondate", "txndate", "invoicedate", "ds", "calendardate"],
-    "product_id":   ["productid", "product", "sku", "skuid", "itemid", "item", "itemcode", "productcode", "articleid", "article", "materialid"],
+    "product_id":   ["productid", "product", "sku", "skuid", "itemid", "item", "itemcode", "productcode", "stockcode", "articleid", "article", "materialid"],
     "product_name": ["productname", "itemname", "description", "productdescription", "skuname", "name"],
     "category":     ["category", "productcategory", "catid", "cat", "department", "deptid", "dept", "division", "subcategory", "segment", "family"],
     "store_id":     ["storeid", "store", "storecode", "outlet", "location", "branch", "shop"],
@@ -124,13 +124,28 @@ def load_stocksense(folder, report):
     cal = pd.read_csv(cal_path) if cal_path else None
     return sales, inv, snap, cal
 
-def load_generic(sales_path, report, inventory_path=None, calendar_path=None):
+def load_generic(sales_path, report, inventory_path=None, calendar_path=None, store=None, top=None):
     """Single transaction / daily file with unknown column names (e.g. Mendeley retail, ASOS, Kaggle store sales).
     If the sales file itself contains a stock-on-hand column, it is used as daily inventory history."""
-    sales = pd.read_csv(sales_path, low_memory=False)
+    if str(sales_path).lower().endswith((".xlsx", ".xls")):          # e.g. UCI Online Retail II (one sheet per year)
+        sheets = pd.read_excel(sales_path, sheet_name=None)
+        sales = pd.concat(sheets.values(), ignore_index=True)
+        report.setdefault("notes", []).append(f"Excel file: {len(sheets)} sheet(s) combined.")
+    else:
+        sales = pd.read_csv(sales_path, low_memory=False, encoding_errors="replace")
     report["raw_sales_rows"] = len(sales)
     sales = map_columns(sales, ["date", "product_id", "product_name", "category", "store_id", "quantity",
                                 "price", "promo", "discount_pct", "revenue", "closing_stock"], report, "sales")
+    # real datasets are often multi-store and large: keep one store and the top-N products by volume
+    if "store_id" in sales.columns:
+        st = store if store is not None else sales["store_id"].value_counts().index[0]
+        sales = sales[sales["store_id"].astype(str) == str(st)]
+        report.setdefault("notes", []).append(f"Store '{st}' selected ({sales['store_id'].nunique()} store kept).")
+    if top and "product_id" in sales.columns and "quantity" in sales.columns:
+        vol = pd.to_numeric(sales["quantity"], errors="coerce").groupby(sales["product_id"]).sum()
+        if len(vol) > top:
+            sales = sales[sales["product_id"].isin(vol.nlargest(top).index)]
+            report.setdefault("notes", []).append(f"Top {top} products by volume kept (of {len(vol)}).")
     inv = None
     if "closing_stock" in sales.columns:
         inv = sales[["date", "product_id", "closing_stock"] + (["store_id"] if "store_id" in sales else [])].copy()

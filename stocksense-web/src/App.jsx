@@ -9,7 +9,7 @@ import { Ico } from "./icons.jsx";
 import { PurchaseOrders, Clearance, EventPlanner, Analytics, Tasks, Architecture, store } from "./pages2.jsx";
 
 // companion Python / Streamlit dashboard (ML benchmark: gradient boosting vs factor vs ensemble)
-export const ML_LAB_URL = "https://food-advisor.streamlit.app";
+export const ML_LAB_URL = "https://stocksense-ai.streamlit.app";
 
 const PAGES = [
   { id: "story", label: "Demo Story", icon: "sparkles", group: "Overview" },
