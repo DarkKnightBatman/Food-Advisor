@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { Ico, EMOJI_ICON } from "./icons.jsx";
 
 export const STATUS = {
   Critical: { color: "#DC2626", bg: "#FEF2F2", icon: "●" },
@@ -28,7 +29,7 @@ export function Card({ title, sub, right, children, className = "", pad = true }
 export function KPI({ label, value, sub, tone, icon, delta, deltaGood }) {
   return (
     <div className={"kpi " + (tone ? "tone-" + tone : "")}>
-      <div className="kpi-l">{icon && <span className="kpi-i">{icon}</span>}{label}</div>
+      <div className="kpi-l">{icon && <span className="kpi-i">{typeof icon === "string" ? <Ico name={icon} size={14} /> : icon}</span>}{label}</div>
       <div className="kpi-v">{value}</div>
       {(sub || delta) && <div className="kpi-s">
         {delta && <span className={"delta " + (deltaGood ? "good" : "bad")}>{delta}</span>} {sub}</div>}
@@ -86,7 +87,8 @@ export function Table({ rows, columns, initialSort, onRowClick, maxHeight, dense
     </div>);
 }
 export function Callout({ tone = "info", title, children, icon }) {
-  return <div className={"callout " + tone}>{icon && <span className="callout-i">{icon}</span>}<div>{title && <b>{title}</b>}<div>{children}</div></div></div>;
+  const name = (icon && (EMOJI_ICON[icon] || (/^[a-zA-Z]+$/.test(icon) ? icon : null))) || { info: "info", warn: "alert", err: "xoct" }[tone];
+  return <div className={"callout " + tone}><span className="callout-i"><Ico name={name} size={18} /></span><div>{title && <b>{title}</b>}<div>{children}</div></div></div>;
 }
 export const Icon = {
   story: "✦", home: "◧", chart: "↗", cart: "⊞", risk: "△", why: "?", lab: "⚗", truck: "⛟", proof: "✓", data: "≡",

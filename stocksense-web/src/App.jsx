@@ -5,38 +5,39 @@ import { CommandCenter, Forecast, Replenish, Risk, Explain, WhatIf, Suppliers, P
 import { LineChart, Gauge, fmtDate } from "./charts.jsx";
 import { STATUS, Badge, KPI, Callout, inr, inrShort, pct, n0, n1 } from "./ui.jsx";
 import { DEMO } from "./demoData.js";
+import { Ico } from "./icons.jsx";
 import { PurchaseOrders, Clearance, EventPlanner, Analytics, Tasks, Architecture, store } from "./pages2.jsx";
 
 // companion Python / Streamlit dashboard (ML benchmark: gradient boosting vs factor vs ensemble)
 export const ML_LAB_URL = "https://food-advisor.streamlit.app";
 
 const PAGES = [
-  { id: "story", label: "Demo Story", icon: "✦", group: "Overview" },
-  { id: "home", label: "Command Center", icon: "◧", group: "Overview", staff: true },
-  { id: "tasks", label: "Today's Tasks", icon: "☑", group: "Overview", staff: true },
-  { id: "forecast", label: "Demand Forecast", icon: "↗", group: "Plan" },
-  { id: "events", label: "Event Planner", icon: "◷", group: "Plan" },
-  { id: "whatif", label: "What-if Simulator", icon: "⚗", group: "Plan" },
-  { id: "replenish", label: "Replenishment", icon: "⊞", group: "Act" },
-  { id: "po", label: "Purchase Orders", icon: "▤", group: "Act" },
-  { id: "clearance", label: "Clearance & Markdown", icon: "%", group: "Act", staff: true },
-  { id: "risk", label: "Risk Monitor", icon: "△", group: "Monitor", staff: true },
-  { id: "analytics", label: "Inventory Analytics", icon: "▦", group: "Monitor" },
-  { id: "suppliers", label: "Suppliers", icon: "⛟", group: "Monitor" },
-  { id: "arch", label: "Architecture", icon: "⌬", group: "Trust" },
-  { id: "explain", label: "Explainability", icon: "?", group: "Trust", staff: true },
-  { id: "proof", label: "Proof & Impact", icon: "✓", group: "Trust" },
-  { id: "data", label: "Data & Assumptions", icon: "≡", group: "Trust" },
+  { id: "story", label: "Demo Story", icon: "sparkles", group: "Overview" },
+  { id: "home", label: "Command Center", icon: "dashboard", group: "Overview", staff: true },
+  { id: "tasks", label: "Today's Tasks", icon: "tasks", group: "Overview", staff: true },
+  { id: "forecast", label: "Demand Forecast", icon: "trendUp", group: "Plan" },
+  { id: "events", label: "Event Planner", icon: "calendar", group: "Plan" },
+  { id: "whatif", label: "What-if Simulator", icon: "sliders", group: "Plan" },
+  { id: "replenish", label: "Replenishment", icon: "cart", group: "Act" },
+  { id: "po", label: "Purchase Orders", icon: "file", group: "Act" },
+  { id: "clearance", label: "Clearance & Markdown", icon: "tag", group: "Act", staff: true },
+  { id: "risk", label: "Risk Monitor", icon: "alert", group: "Monitor", staff: true },
+  { id: "analytics", label: "Inventory Analytics", icon: "chart", group: "Monitor" },
+  { id: "suppliers", label: "Suppliers", icon: "truck", group: "Monitor" },
+  { id: "arch", label: "Architecture", icon: "layers", group: "Trust" },
+  { id: "explain", label: "Explainability", icon: "bulb", group: "Trust", staff: true },
+  { id: "proof", label: "Proof & Impact", icon: "proof", group: "Trust" },
+  { id: "data", label: "Data & Assumptions", icon: "database", group: "Trust" },
 ];
 
 // ------------------------------------------------------------------ Ctrl+K command palette
 function Palette({ R, onClose, go, setPid, pages }) {
   const [q, setQ] = useState(""); const [i, setI] = useState(0);
   const items = [
-    ...pages.map((p) => ({ kind: "Page", label: p.label, icon: p.icon, run: () => go(p.id) })),
+    ...pages.map((p) => ({ kind: "Page", label: p.label, icon: <Ico name={p.icon} />, run: () => go(p.id) })),
     ...R.recs.map((r) => ({ kind: r.status, label: `${r.name} · ${r.pid}`, icon: "●", color: STATUS[r.status].color, run: () => { setPid(r.pid); go("explain"); } })),
-    { kind: "Action", label: "Copy WhatsApp alert / open staff alerts", icon: "🔔", run: () => go("__alerts") },
-    { kind: "Action", label: "Download purchase orders", icon: "▤", run: () => go("po") },
+    { kind: "Action", label: "Copy WhatsApp alert / open staff alerts", icon: <Ico name="bell" />, run: () => go("__alerts") },
+    { kind: "Action", label: "Download purchase orders", icon: <Ico name="file" />, run: () => go("po") },
   ].filter((x) => x.label.toLowerCase().includes(q.toLowerCase())).slice(0, 12);
   const key = (e) => {
     if (e.key === "ArrowDown") { setI((v) => Math.min(items.length - 1, v + 1)); e.preventDefault(); }
@@ -126,7 +127,7 @@ function Alerts({ R, onClose, open }) {
   return (
     <div className="drawer-bg" onClick={onClose}>
       <aside className="drawer" onClick={(e) => e.stopPropagation()}>
-        <header><h3>🔔 Staff alerts ({items.length})</h3><button className="x" onClick={onClose}>✕</button></header>
+        <header><h3><Ico name="bell" size={17} /> Staff alerts ({items.length})</h3><button className="x" onClick={onClose}><Ico name="x" size={18} /></button></header>
         <div className="drawer-b">
           {items.map((r) => (
             <div key={r.pid} className="al" style={{ borderLeftColor: STATUS[r.status].color }} onClick={() => { open(r.pid); onClose(); }}>
@@ -135,8 +136,8 @@ function Alerts({ R, onClose, open }) {
               <div className="xs">Stock {n0(r.stock)} · covers {n1(r.days_cover)}d · lead {r.lead}d · risk {pct(r.risk_lt)}</div>
             </div>))}
           <div className="row">
-            <button className="btn primary" onClick={() => { try { navigator.clipboard?.writeText(msg); } catch (e) { /* clipboard blocked */ } setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? "✓ Copied" : "Copy WhatsApp / SMS message"}</button>
-            <button className="btn" onClick={() => window.print()}>Print staff sheet</button>
+            <button className="btn primary" onClick={() => { try { navigator.clipboard?.writeText(msg); } catch (e) { /* clipboard blocked */ } setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? "Copied" : "Copy WhatsApp / SMS message"}</button>
+            <button className="btn" onClick={() => window.print()}><Ico name="print" /> Print staff sheet</button>
           </div>
           <pre className="msg">{msg}</pre>
         </div>
@@ -201,30 +202,30 @@ export default function App() {
         <nav>{[...new Set(visible.map((p) => p.group))].map((g) => (
           <div key={g} className="nav-g"><div className="nav-gl">{g}</div>
             {visible.filter((p) => p.group === g).map((p) => (
-              <button key={p.id} className={page === p.id ? "on" : ""} onClick={() => go(p.id)}><span className="ni">{p.icon}</span>{p.label}
+              <button key={p.id} className={page === p.id ? "on" : ""} onClick={() => go(p.id)}><span className="ni"><Ico name={p.icon} size={17} /></span>{p.label}
                 {p.id === "risk" && R && R.recs.filter((r) => r.status === "Critical").length > 0 && <em>{R.recs.filter((r) => r.status === "Critical").length}</em>}
                 {p.id === "tasks" && R && <em className="soft">{R.tasks.filter((t) => role === "Manager" || t.who === "Staff").length}</em>}
                 {p.id === "events" && R && R.events.length > 0 && <em className="soft">{R.events.length}</em>}</button>))}</div>))}</nav>
         <div className="side-foot">
-          <div>🔒 Runs 100% in your browser</div><div>No backend · no login · no API keys</div>
-          <a className="lab-link" href={ML_LAB_URL} target="_blank" rel="noreferrer">🐍 Python ML lab (Streamlit) ↗</a>
+          <div className="sf-row"><Ico name="lock" size={13} /> Runs 100% in your browser</div><div>No backend · no login · no API keys</div>
+          <a className="lab-link" href={ML_LAB_URL} target="_blank" rel="noreferrer"><Ico name="flask" size={13} /> Python ML lab (Streamlit) <Ico name="external" size={12} /></a>
           {R && <div className="muted">Analysed {R.recs.length} products in {R.seconds.toFixed(1)}s</div>}
         </div>
       </aside>
       <main>
         <header className="top">
-          <button className="burger" onClick={() => setNavOpen(!navOpen)}>☰</button>
+          <button className="burger" onClick={() => setNavOpen(!navOpen)}><Ico name="menu" size={20} /></button>
           <div className="top-l"><div className="store-sel"><span className="store-dot" /><div><b>{settings.store}</b>
             {R && <span>Data up to {fromDay(R.lastDay)} · {settings.abcService ? "service by ABC class" : `service ${Math.round(settings.service * 100)}%`} · {R.recs.length} SKUs</span>}</div></div></div>
-          <button className="search-btn" onClick={() => setPal(true)} disabled={!R}>⌕ Search products, pages… <kbd>Ctrl K</kbd></button>
+          <button className="search-btn" onClick={() => setPal(true)} disabled={!R}><span><Ico name="search" size={14} /> Search products, pages…</span> <kbd>Ctrl K</kbd></button>
           <div className="top-r">
             <div className="role"><button className={role === "Manager" ? "on" : ""} onClick={() => switchRole("Manager")}>Manager</button><button className={role === "Store staff" ? "on" : ""} onClick={() => switchRole("Store staff")}>Store staff</button></div>
-            {busy && <span className="spin-s">⟳ {busy}</span>}
-            <button className="btn ghost" onClick={() => go("data")}>⬆ Upload data</button>
-            <button className="bell" onClick={() => setAlerts(true)} disabled={!R}>🔔{nAlert > 0 && <em>{nAlert}</em>}</button>
+            {busy && <span className="spin-s"><span className="mini-spin" /> {busy}</span>}
+            <button className="btn ghost" onClick={() => go("data")}><Ico name="upload" /> Upload data</button>
+            <button className="bell" onClick={() => setAlerts(true)} disabled={!R} title="Staff alerts"><Ico name="bell" size={18} />{nAlert > 0 && <em>{nAlert}</em>}</button>
           </div>
         </header>
-        {err && <div className="page"><Callout tone="err" icon="⛔" title="Could not analyse these files">{err}</Callout></div>}
+        {err && <div className="page"><Callout tone="err" title="Could not analyse these files">{err}</Callout></div>}
         {!R && !err && <div className="loading"><div className="spinner" /><b>Cleaning data, training models, backtesting, replaying history…</b><span>Everything runs locally in your browser</span></div>}
         {R && (
           <div className={busy ? "dim" : ""}>
@@ -250,7 +251,7 @@ export default function App() {
         {R && alerts && <Alerts R={R} onClose={() => setAlerts(false)} open={open} />}
         {R && page !== "po" && <PrintSheet R={R} />}
         {R && pal && <Palette R={R} onClose={() => setPal(false)} go={go} setPid={setPid} pages={visible} />}
-        <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast">✓ {t.msg}</div>)}</div>
+        <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast"><Ico name="check" size={15} /> {t.msg}</div>)}</div>
       </main>
     </div>);
 }

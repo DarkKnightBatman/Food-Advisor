@@ -126,7 +126,8 @@ export function BarChart({ data, keys, height = 260, horizontal = false, fmt = f
           {keys.map((k) => { const v = d.values[k.key] ?? 0; return (
             <g key={k.key}><rect x={xb(d.label) + xi(k.key)} y={y(Math.max(v, 0))} width={xi.bandwidth()} height={Math.abs(y(v) - y(0))} rx="3"
               fill={colorFn ? colorFn(d, k) : k.color} />
-              <text x={xb(d.label) + xi(k.key) + xi.bandwidth() / 2} y={y(Math.max(v, 0)) - 5} textAnchor="middle" className="axis">{fmt(v)}</text></g>); })}
+              <text x={xb(d.label) + xi(k.key) + xi.bandwidth() / 2} y={y(Math.max(v, 0)) - 5 - (keys.length > 1 && String(fmt(v)).length * 6.4 > xi.bandwidth() + 6 && keys.indexOf(k) % 2 ? 13 : 0)}
+                textAnchor="middle" className="axis">{fmt(v)}</text></g>); })}
         </g>))}
     </svg>
     {keys.length > 1 && <div className="legend">{keys.map((k) => <span key={k.key}><i style={{ background: k.color }} />{k.name}</span>)}</div>}</div>);

@@ -3,11 +3,12 @@ import { LineChart, BarChart, Donut, Scatter, Waterfall, Gauge, fmtDate } from "
 import { STATUS, Badge, Card, KPI, RiskBar, Seg, Slider, ProductPicker, Table, Callout, inr, inrShort, pct, n0, n1, downloadCSV } from "./ui.jsx";
 import { whatIf, zFor } from "./engine/decide.js";
 import { fromDay, dow } from "./engine/data.js";
+import { Ico } from "./icons.jsx";
 
 const DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const C = { actual: "#475569", fc: "#4F46E5", band: "#6366F1", red: "#DC2626", purple: "#7C3AED", amber: "#F59E0B", green: "#16A34A", grey: "#94A3B8", teal: "#0D9488" };
-const REASON_ICON = { demand: "📈", weekend: "📅", event: "🎉", promo: "🏷️", season: "🌦️", trend: "📊", stock: "📦", supplier: "🚚", risk: "⚠️", order: "🧮", excess: "📉", expiry: "⏳" };
+const REASON_ICON = { demand: "trendUp", weekend: "calendar", event: "star", promo: "tag", season: "sun", trend: "activity", stock: "package", supplier: "truck", risk: "alert", order: "calc", excess: "trendDown", expiry: "hourglass" };
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const sig = (f, sr) => Math.max(Math.sqrt(Math.max(f, 0)), sr * f);
 
@@ -53,7 +54,7 @@ export function CommandCenter({ R, go, setPid }) {
   return (
     <div className="page">
       <div className="page-h"><div><h1>Command Center</h1><p>Store position at close of <b>{fromDay(R.lastDay)}</b> · planning the next {R.horizon} days</p></div>
-        {promoDays.length > 0 && <div className="pill promo">🏷️ {promoDays[0].promoName || "Promotion"} starts {fmtDate(promoDays[0].d)}</div>}</div>
+        {promoDays.length > 0 && <div className="pill promo"><Ico name="tag" size={13} /> {promoDays[0].promoName || "Promotion"} starts {fmtDate(promoDays[0].d)}</div>}</div>
       {crit.length > 0 && (
         <div className="alert-strip">
           <div className="alert-h"><span className="pulse" /> <b>{crit.length} critical stock-out alert{crit.length > 1 ? "s" : ""}</b> · action needed today</div>
@@ -66,12 +67,12 @@ export function CommandCenter({ R, go, setPid }) {
         </div>)}
       {high.length > 0 && <Callout tone="warn" icon="⚠️" title={`Replenish today (${high.length})`}>{high.map((r) => r.name).join(" · ")}</Callout>}
       <div className="kpis">
-        <KPI icon="📦" label="Products monitored" value={recs.length} sub={`${R.report.quality.date_from} → ${R.report.quality.date_to}`} />
-        <KPI icon="💰" label="Inventory value" value={inrShort(invValue)} sub="stock × unit cost" />
-        <KPI icon="🛒" label="Need replenishment" value={toOrder.length} sub={`${inrShort(sum(toOrder.map((r) => r.order_value)))} to order`} tone="blue" />
-        <KPI icon="🚨" label="Critical alerts" value={crit.length} sub="likely to run out before delivery" tone={crit.length ? "red" : ""} />
-        <KPI icon="📉" label="Overstocked" value={over.length} sub={`${inrShort(sum(over.map((r) => r.capital_excess)))} tied up · ${n0(sum(recs.map((r) => r.expiry)))} units may expire`} tone="purple" />
-        <KPI icon="📈" label="Forecast sales · 7 days" value={inrShort(rev7)} sub={`${n0(units7)} units`} />
+        <KPI icon="package" label="Products monitored" value={recs.length} sub={`${R.report.quality.date_from} → ${R.report.quality.date_to}`} />
+        <KPI icon="wallet" label="Inventory value" value={inrShort(invValue)} sub="stock × unit cost" />
+        <KPI icon="cart" label="Need replenishment" value={toOrder.length} sub={`${inrShort(sum(toOrder.map((r) => r.order_value)))} to order`} tone="blue" />
+        <KPI icon="siren" label="Critical alerts" value={crit.length} sub="likely to run out before delivery" tone={crit.length ? "red" : ""} />
+        <KPI icon="trendDown" label="Overstocked" value={over.length} sub={`${inrShort(sum(over.map((r) => r.capital_excess)))} tied up · ${n0(sum(recs.map((r) => r.expiry)))} units may expire`} tone="purple" />
+        <KPI icon="trendUp" label="Forecast sales · 7 days" value={inrShort(rev7)} sub={`${n0(units7)} units`} />
       </div>
       <div className="grid g-1-2">
         <Card title="Inventory health" sub="Every product classified by risk"><Donut data={counts} center={recs.length} sub="products" /></Card>
@@ -175,6 +176,8 @@ export function Replenish({ R, go, setPid }) {
   const [st, setSt] = useState(["Critical", "High", "Medium", "Overstock", "OK"]);
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
+  const [full, setFull] = useState(false);
+  const COMPACT = ["status", "name", "stock", "f_ltc", "qty", "order_value", "risk_lt", "days_cover", "action"];
   const cats = ["All", ...new Set(R.recs.map((r) => r.cat))];
   const rows = R.recs.filter((r) => st.includes(r.status) && (cat === "All" || r.cat === cat) && r.name.toLowerCase().includes(q.toLowerCase()));
   const po = rows.filter((r) => r.qty > 0);
@@ -188,14 +191,15 @@ export function Replenish({ R, go, setPid }) {
     <div className="page">
       <div className="page-h"><div><h1>Replenishment Plan</h1><p>How much to order: forecast + safety stock − (stock + on order), rounded to case packs</p></div>
         <div className="row">
-          <button className="btn primary" onClick={() => downloadCSV(`purchase_order_${fromDay(R.lastDay + 1)}.csv`, po, cols)}>⬇ Purchase order ({po.length})</button>
-          <button className="btn" onClick={() => downloadCSV("recommendations.csv", R.recs, cols)}>⬇ All recommendations</button></div></div>
+          <button className="btn primary" onClick={() => downloadCSV(`purchase_order_${fromDay(R.lastDay + 1)}.csv`, po, cols)}><Ico name="download" /> Purchase order ({po.length})</button>
+          <button className="btn" onClick={() => downloadCSV("recommendations.csv", R.recs, cols)}><Ico name="download" /> All recommendations</button></div></div>
       <div className="filters">
         {Object.keys(STATUS).map((k) => (
           <button key={k} className={"chip" + (st.includes(k) ? " on" : "")} style={st.includes(k) ? { borderColor: STATUS[k].color, color: STATUS[k].color, background: STATUS[k].bg } : {}}
             onClick={() => setSt((x) => (x.includes(k) ? x.filter((y) => y !== k) : [...x, k]))}>{k} · {R.recs.filter((r) => r.status === k).length}</button>))}
         <select className="picker sm" value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c}>{c}</option>)}</select>
         <input className="search" placeholder="Search product…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <span style={{ marginLeft: "auto" }}><Seg options={[{ value: false, label: "Compact" }, { value: true, label: "All columns" }]} value={full} onChange={setFull} /></span>
       </div>
       <div className="kpis k4">
         <KPI label="Products to order" value={po.length} tone="blue" />
@@ -217,7 +221,7 @@ export function Replenish({ R, go, setPid }) {
           { key: "order_value", label: "Value", align: "right", render: (r) => (r.qty ? inr(r.order_value) : "–") },
           { key: "risk_lt", label: "Stock-out risk", render: (r) => <RiskBar value={r.risk_lt} /> },
           { key: "days_cover", label: "Cover", align: "right", render: (r) => (r.days_cover > 99 ? "99+" : n1(r.days_cover)) + "d" },
-          { key: "action", label: "Action", render: (r) => <span className="muted">{r.action}</span> }]} />
+          { key: "action", label: "Action", render: (r) => <span className="muted">{r.action}</span> }].filter((c) => full || COMPACT.includes(c.key))} />
       </Card>
     </div>);
 }
@@ -244,7 +248,7 @@ export function Risk({ R, go, setPid }) {
               { key: "name", label: "Product" }, { key: "risk_lt", label: "Risk", render: (r) => <RiskBar value={r.risk_lt} /> },
               { key: "stockout_date", label: "Runs out", render: (r) => r.stockout_date || "–" },
               { key: "lost_rev", label: "Revenue at risk", align: "right", render: (r) => inr(r.lost_rev) }]} /></>
-            : <div className="empty">No stock-out risks 🎉</div>}
+            : <div className="empty">No stock-out risks</div>}
         </Card>
         <Card title={`Excess inventory (${ov.length})`} sub="Stock far above expected demand, or likely to expire">
           {ov.length ? <>
@@ -271,7 +275,7 @@ export function Explain({ R, pid, setPid }) {
     <div className="page">
       <div className="page-h"><div><h1>Why this recommendation?</h1><p>Every number below is calculated. No black box, no external AI</p></div><ProductPicker recs={R.recs} value={pid} onChange={setPid} /></div>
       <div className="hero" style={{ borderColor: st.color, background: `linear-gradient(90deg, ${st.bg}, #fff)` }}>
-        <div className="hero-l"><Badge status={rec.status} /><h2>{s.name}</h2><div className="hero-act">➜ {rec.action}</div>
+        <div className="hero-l"><Badge status={rec.status} /><h2>{s.name}</h2><div className="hero-act"><Ico name="arrowRight" size={15} /> {rec.action}</div>
           <div className="muted">{s.cat} · {s.pid} · lead time {rec.lead}d · shelf life {s.shelf >= 365 ? "long" : s.shelf + "d"} · case pack {s.case}</div></div>
         <div className="hero-r">
           <div className="big-q"><span>Recommended order</span><b>{n0(rec.qty)}</b><small>{rec.qty ? inr(rec.order_value) : "no order needed"}</small></div>
@@ -280,7 +284,7 @@ export function Explain({ R, pid, setPid }) {
       </div>
       <div className="grid g-3-2">
         <Card title="Reasoning" sub="Generated from the calculated values">
-          <ul className="reasons">{rec.reasons.map((r, i) => <li key={i}><span className="ri">{REASON_ICON[r.t] || "•"}</span>{r.s}</li>)}</ul>
+          <ul className="reasons">{rec.reasons.map((r, i) => <li key={i}><span className={"ri ri-" + r.t}><Ico name={REASON_ICON[r.t] || "info"} size={15} /></span>{r.s}</li>)}</ul>
         </Card>
         <Card title="The calculation, step by step">
           <table className="calc"><tbody>
@@ -355,7 +359,7 @@ export function WhatIf({ R, pid, setPid }) {
           </Card>
         </div>
       </div>
-      <Card title="Scenario reasoning"><ul className="reasons">{sc.reasons.map((r, i) => <li key={i}><span className="ri">{REASON_ICON[r.t] || "•"}</span>{r.s}</li>)}</ul></Card>
+      <Card title="Scenario reasoning"><ul className="reasons">{sc.reasons.map((r, i) => <li key={i}><span className={"ri ri-" + r.t}><Ico name={REASON_ICON[r.t] || "info"} size={15} /></span>{r.s}</li>)}</ul></Card>
     </div>);
 }
 
@@ -496,7 +500,7 @@ export function DataPage({ R, onFiles, onDemo, settings, setSettings, busy }) {
       <div className="grid g-2">
         <Card title="Load data" sub="Everything runs in your browser: files never leave this computer">
           <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
-            <div className="drop-i">⬆</div><b>Drop CSV files here</b><span>sales · inventory · calendar (any column names)</span>
+            <div className="drop-i"><Ico name="upload" size={26} /></div><b>Drop CSV files here</b><span>sales · inventory · calendar (any column names)</span>
             <div className="uploads">{["sales", "inventory", "calendar", "snapshot", "truth"].map((k) => (
               <label key={k} className={"up" + (up[k] ? " ok" : "")}>{k}{k === "sales" ? " *" : ""}<input type="file" accept=".csv" onChange={pick(k)} />
                 <small>{up[k + "Name"] || (k === "snapshot" ? "optional" : k === "truth" ? "optional, synthetic only" : k === "sales" ? "required" : "recommended")}</small></label>))}</div>

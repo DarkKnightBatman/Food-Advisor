@@ -3,6 +3,7 @@ import { LineChart, BarChart, fmtDate } from "./charts.jsx";
 import { STATUS, Badge, Card, KPI, RiskBar, Seg, Slider, Table, Callout, inr, inrShort, pct, n0, n1, downloadCSV } from "./ui.jsx";
 import { allocateBudget, CLASS_POLICY, CLASS_SERVICE } from "./engine/insights.js";
 import { fromDay } from "./engine/data.js";
+import { Ico } from "./icons.jsx";
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 export const store = {               // tiny localStorage wrapper (works offline, never throws)
@@ -45,7 +46,7 @@ export function PurchaseOrders({ R, toast, settings, go, setPid }) {
   return (
     <div className="page">
       <div className="page-h"><div><h1>Purchase Orders</h1><p>Review, adjust and approve today's orders · grouped by supplier category · {settings.store}</p></div>
-        <div className="row"><button className="btn primary" onClick={approveAll}>✓ Approve all ({Object.keys(groups).length})</button></div></div>
+        <div className="row"><button className="btn primary" onClick={approveAll}><Ico name="check" /> Approve all ({Object.keys(groups).length})</button></div></div>
       <div className="kpis k5">
         <KPI label="Order lines" value={lines.filter((l) => l.fundedQty > 0).length} sub={`${Object.keys(groups).length} purchase orders`} />
         <KPI label="Order value" value={inrShort(funded)} sub={useBudget ? `of ${inrShort(budget)} budget` : "no budget cap"} tone="blue" />
@@ -68,8 +69,8 @@ export function PurchaseOrders({ R, toast, settings, go, setPid }) {
             right={<div className="row">
               <span className={"po-status " + (sent ? "sent" : ap ? "ok" : "draft")}>{sent ? "Sent" : ap ? "Approved" : "Draft"}</span>
               {!ap && <button className="btn" onClick={() => approve(cat)}>Approve</button>}
-              <button className="btn ghost" onClick={() => setPrintCat(cat)}>🖨 Print</button>
-              <button className="btn ghost" disabled={!ap} onClick={() => sendCSV(cat)} title={ap ? "" : "Approve first"}>⬇ Export</button></div>}>
+              <button className="btn ghost" onClick={() => setPrintCat(cat)}><Ico name="print" /> Print</button>
+              <button className="btn ghost" disabled={!ap} onClick={() => sendCSV(cat)} title={ap ? "" : "Approve first"}><Ico name="download" /> Export</button></div>}>
             <Table dense rows={ls} columns={[
               { key: "status", label: "Priority", render: (l) => <Badge status={l.status} small />, sort: (l) => -l.rank },
               { key: "name", label: "Product", render: (l) => <a className="link" onClick={() => { setPid(l.pid); go("explain"); }}>{l.name}</a> },
@@ -82,7 +83,7 @@ export function PurchaseOrders({ R, toast, settings, go, setPid }) {
               { key: "cost", label: "Value", align: "right", render: (l) => inr(l.fundedQty * l.cost) },
               { key: "risk_lt", label: "Stock-out risk", render: (l) => <RiskBar value={l.risk_lt} /> }]} />
             {Object.keys(state.overrides).some((p) => ls.find((l) => l.pid === p && state.overrides[p] !== l.suggested)) &&
-              <div className="po-note">✎ Quantities changed by the manager are logged with this PO.</div>}
+              <div className="po-note"><Ico name="pen" size={13} /> Quantities changed by the manager are logged with this PO.</div>}
           </Card>);
       })}
       {printCat && groups[printCat] && (
@@ -172,7 +173,7 @@ export function EventPlanner({ R, go, setPid, toast }) {
         const late = e.orderBy < today, soon = !late && e.orderBy - today <= 3;
         return (
           <Card key={i} pad={false} className={open === i ? "" : "collapsed"}
-            title={<span className="ev-title" onClick={() => setOpen(open === i ? -1 : i)}>{e.type === "promo" ? "🏷️" : "🎉"} {e.name} <span className="muted">· {fmtDate(e.start)}{e.end !== e.start ? `–${fmtDate(e.end)}` : ""} · in {Math.max(0, daysTo(e.start, today))} days</span></span>}
+            title={<span className="ev-title" onClick={() => setOpen(open === i ? -1 : i)}><Ico name={e.type === "promo" ? "tag" : "star"} size={16} /> {e.name} <span className="muted">· {fmtDate(e.start)}{e.end !== e.start ? `–${fmtDate(e.end)}` : ""} · in {Math.max(0, daysTo(e.start, today))} days</span></span>}
             sub={`${e.items.length} products affected · +${n0(e.extraUnits)} extra units · +${inrShort(e.extraRevenue)} extra sales · ${e.scope}`}
             right={<div className="row"><span className={"po-status " + (late ? "late" : soon ? "draft" : "ok")}>{late ? "Order window passed: expedite" : `Order by ${fmtDate(e.orderBy)}`}</span>
               <button className="btn ghost" onClick={() => setOpen(open === i ? -1 : i)}>{open === i ? "Hide" : "Show"}</button></div>}>
@@ -185,8 +186,8 @@ export function EventPlanner({ R, go, setPid, toast }) {
                 { key: "lead", label: "Lead", align: "right", render: (it) => `${it.lead}d` },
                 { key: "orderBy", label: "Order by", render: (it) => <span className={it.late ? "red" : ""}>{fmtDate(it.orderBy)}{it.late ? " (late)" : ""}</span> },
                 { key: "status", label: "Now", render: (it) => it.status && <Badge status={it.status} small /> },
-                { key: "censored", label: "History", render: (it) => (it.censored ? <span className="warn-t" title="Ran out during this event last year">⚠ ran out last year ({it.censored}d)</span> : <span className="muted">ok</span>) }]} />
-              {e.items.some((it) => it.censored) && <div className="po-note">⚠ Products marked "ran out last year" were out of stock during this event last time, so recorded sales understate real demand. The true peak is likely higher than shown: order on the generous side.</div>}
+                { key: "censored", label: "History", render: (it) => (it.censored ? <span className="warn-t" title="Ran out during this event last year"><Ico name="alert" size={13} /> ran out last year ({it.censored}d)</span> : <span className="muted">ok</span>) }]} />
+              {e.items.some((it) => it.censored) && <div className="po-note"><Ico name="alert" size={13} /> Products marked "ran out last year" were out of stock during this event last time, so recorded sales understate real demand. The true peak is likely higher than shown: order on the generous side.</div>}
               <div className="po-note"><button className="btn" onClick={() => toast(`Pre-build plan for ${e.name} added to tasks`)}>Add pre-build to task list</button></div>
             </>}
           </Card>);
@@ -269,17 +270,17 @@ export function Tasks({ R, toast, go, setPid, role }) {
   const all = R.tasks.filter((t) => role === "Manager" || t.who === "Staff");
   const groups = ["Order", "Shelf", "Markdown", "Stop"].map((k) => [k, all.filter((t) => t.kind === k)]).filter(([, ts]) => ts.length);
   const nDone = all.filter((t) => done[t.id]).length;
-  const label = { Order: "🛒 Ordering", Shelf: "🧺 Shelf & backroom", Markdown: "🏷️ Markdowns", Stop: "🛑 Do not reorder" };
+  const label = { Order: <><Ico name="cart" /> Ordering</>, Shelf: <><Ico name="basket" /> Shelf &amp; backroom</>, Markdown: <><Ico name="tag" /> Markdowns</>, Stop: <><Ico name="ban" /> Do not reorder</> };
   return (
     <div className="page">
       <div className="page-h"><div><h1>Today's Tasks</h1><p>{fromDay(R.lastDay + 1)} · generated from today's recommendations · tick when done</p></div>
-        <button className="btn" onClick={() => window.print()}>🖨 Print checklist</button></div>
+        <button className="btn" onClick={() => window.print()}><Ico name="print" /> Print checklist</button></div>
       <div className="progress"><div style={{ width: `${(100 * nDone) / Math.max(all.length, 1)}%` }} /><span>{nDone} of {all.length} done</span></div>
       {groups.map(([k, ts]) => (
         <Card key={k} title={label[k]} sub={`${ts.filter((t) => done[t.id]).length}/${ts.length} done`} pad={false}>
           <ul className="tasks">{ts.map((t) => (
             <li key={t.id} className={done[t.id] ? "done" : ""}>
-              <label><input type="checkbox" checked={!!done[t.id]} onChange={(e) => { setDone((d) => ({ ...d, [t.id]: e.target.checked })); if (e.target.checked) toast("Task completed ✓"); }} />
+              <label><input type="checkbox" checked={!!done[t.id]} onChange={(e) => { setDone((d) => ({ ...d, [t.id]: e.target.checked })); if (e.target.checked) toast("Task completed"); }} />
                 <div><b>{t.title}</b><span>{t.detail}</span></div></label>
               <span className={"who " + t.who.toLowerCase()}>{t.who}</span>
               <button className="btn ghost sm" onClick={() => { setPid(t.pid); go("explain"); }}>Why?</button>
@@ -314,7 +315,7 @@ export function Architecture({ R }) {
   return (
     <div className="page">
       <div className="page-h"><div><h1>System Architecture</h1><p>How StockSense turns raw CSVs into decisions, entirely inside the browser</p></div>
-        <button className="btn" onClick={dl}>⬇ Download diagram (SVG)</button></div>
+        <button className="btn" onClick={dl}><Ico name="download" /> Download diagram (SVG)</button></div>
       <Card pad={false}><div className="arch" dangerouslySetInnerHTML={{ __html: ARCH_SVG }} /></Card>
       <Card title="Data flow: from CSV to decision">
         <div className="flow">{FLOW.map(([t, d], i) => (
@@ -325,7 +326,7 @@ export function Architecture({ R }) {
           <Table dense rows={stack.map(([k, v]) => ({ key: k, k, v }))} columns={[{ key: "k", label: "Layer", render: (r) => <b>{r.k}</b> }, { key: "v", label: "Technology" }]} />
         </Card>
         <Card title="Design principles">
-          <ul className="reasons">{principles.map(([t, d]) => <li key={t}><span className="ri">◆</span><div><b>{t}:</b> {d}</div></li>)}</ul>
+          <ul className="reasons">{principles.map(([t, d]) => <li key={t}><span className="ri"><Ico name="check" size={15} /></span><div><b>{t}:</b> {d}</div></li>)}</ul>
         </Card>
       </div>
       {R && <Callout tone="info" icon="⚡" title="Live on this device">Just now: {R.report.quality.raw_rows.toLocaleString("en-IN")} sales rows → {R.recs.length} products cleaned, backtested ({R.bt.preds.length.toLocaleString("en-IN")} forecasts checked), planned and replayed over {R.sim.period.match(/\((\d+)/)?.[1]} days in <b>{R.seconds.toFixed(1)} seconds</b>, with zero server calls.</Callout>}
