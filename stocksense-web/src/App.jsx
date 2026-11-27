@@ -5,7 +5,7 @@ import { CommandCenter, Forecast, Replenish, Risk, Explain, WhatIf, Suppliers, P
 import { LineChart, Gauge, fmtDate } from "./charts.jsx";
 import { STATUS, Badge, KPI, Callout, inr, inrShort, pct, n0, n1 } from "./ui.jsx";
 import { DEMO } from "./demoData.js";
-import { PurchaseOrders, Clearance, EventPlanner, Analytics, Tasks, store } from "./pages2.jsx";
+import { PurchaseOrders, Clearance, EventPlanner, Analytics, Tasks, Architecture, store } from "./pages2.jsx";
 
 // companion Python / Streamlit dashboard (ML benchmark: gradient boosting vs factor vs ensemble)
 export const ML_LAB_URL = "https://food-advisor.streamlit.app";
@@ -23,6 +23,7 @@ const PAGES = [
   { id: "risk", label: "Risk Monitor", icon: "△", group: "Monitor", staff: true },
   { id: "analytics", label: "Inventory Analytics", icon: "▦", group: "Monitor" },
   { id: "suppliers", label: "Suppliers", icon: "⛟", group: "Monitor" },
+  { id: "arch", label: "Architecture", icon: "⌬", group: "Trust" },
   { id: "explain", label: "Explainability", icon: "?", group: "Trust", staff: true },
   { id: "proof", label: "Proof & Impact", icon: "✓", group: "Trust" },
   { id: "data", label: "Data & Assumptions", icon: "≡", group: "Trust" },
@@ -241,6 +242,7 @@ export default function App() {
             {page === "events" && <EventPlanner {...props} />}
             {page === "analytics" && <Analytics {...props} />}
             {page === "tasks" && <Tasks {...props} />}
+            {page === "arch" && <Architecture {...props} />}
             {page === "data" && <DataPage R={R} busy={busy} settings={settings} setSettings={setSettings}
               onFiles={(u) => { setFiles({ sales: u.sales, inventory: u.inventory, calendar: u.calendar, snapshot: u.snapshot, truth: u.truth }); go("home"); }}
               onDemo={() => setFiles({ ...DEMO })} />}

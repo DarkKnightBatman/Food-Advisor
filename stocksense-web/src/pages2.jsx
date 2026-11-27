@@ -287,3 +287,47 @@ export function Tasks({ R, toast, go, setPid, role }) {
         </Card>))}
     </div>);
 }
+
+// =================================================================== ARCHITECTURE
+import { ARCH_SVG, FLOW } from "./architecture.js";
+export function Architecture({ R }) {
+  const dl = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ARCH_SVG], { type: "image/svg+xml" }));
+    a.download = "stocksense_architecture.svg"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const stack = [
+    ["UI", "React 19, hand-built SVG charts (d3-scale / d3-shape only), CSS"],
+    ["Engine", "Pure JavaScript modules: data.js · model.js · decide.js · insights.js"],
+    ["Build", "esbuild → one self-contained HTML file (~4 MB incl. demo data); Vite for development"],
+    ["Hosting", "GitHub Pages (static). Also works offline by double-clicking the file"],
+    ["State", "In memory + localStorage (PO approvals, tasks, settings)"],
+    ["ML lab", "Python · pandas · scikit-learn (HistGradientBoosting, Poisson) · Streamlit: offline benchmark only"],
+  ];
+  const principles = [
+    ["No backend", "All cleaning, forecasting, optimisation and simulation run on the user's device: private, free, works offline."],
+    ["Explainable by design", "Multiplicative factor model: every forecast and order splits into named, checkable parts."],
+    ["Honest evaluation", "Stock-out days excluded from training; rolling backtest and history replay never see the future."],
+    ["Decision-first", "Forecasts feed order quantities, risk %, markdowns, POs and staff tasks, not just charts."],
+    ["Data-agnostic", "Column auto-mapping and fallbacks: works with any sales file, richer with inventory and calendar."],
+  ];
+  return (
+    <div className="page">
+      <div className="page-h"><div><h1>System Architecture</h1><p>How StockSense turns raw CSVs into decisions, entirely inside the browser</p></div>
+        <button className="btn" onClick={dl}>⬇ Download diagram (SVG)</button></div>
+      <Card pad={false}><div className="arch" dangerouslySetInnerHTML={{ __html: ARCH_SVG }} /></Card>
+      <Card title="Data flow: from CSV to decision">
+        <div className="flow">{FLOW.map(([t, d], i) => (
+          <div key={t} className="flow-s"><div className="flow-n">{i + 1}</div><b>{t}</b><span>{d}</span>{i < FLOW.length - 1 && <em>→</em>}</div>))}</div>
+      </Card>
+      <div className="grid g-2">
+        <Card title="Technology stack" pad={false}>
+          <Table dense rows={stack.map(([k, v]) => ({ key: k, k, v }))} columns={[{ key: "k", label: "Layer", render: (r) => <b>{r.k}</b> }, { key: "v", label: "Technology" }]} />
+        </Card>
+        <Card title="Design principles">
+          <ul className="reasons">{principles.map(([t, d]) => <li key={t}><span className="ri">◆</span><div><b>{t}:</b> {d}</div></li>)}</ul>
+        </Card>
+      </div>
+      {R && <Callout tone="info" icon="⚡" title="Live on this device">Just now: {R.report.quality.raw_rows.toLocaleString("en-IN")} sales rows → {R.recs.length} products cleaned, backtested ({R.bt.preds.length.toLocaleString("en-IN")} forecasts checked), planned and replayed over {R.sim.period.match(/\((\d+)/)?.[1]} days in <b>{R.seconds.toFixed(1)} seconds</b>, with zero server calls.</Callout>}
+    </div>);
+}

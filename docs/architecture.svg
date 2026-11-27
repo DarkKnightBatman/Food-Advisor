@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 930" width="1280" height="930" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker>
+  <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7C3AED"/></marker>
+  <style>
+    .h1{font-size:26px;font-weight:800;fill:#0F172A}.h2{font-size:14px;fill:#475569}.t{font-size:13px;fill:#0F172A}
+    .lt{font-size:15px;font-weight:800;fill:#0F172A}.ls{font-size:12px;fill:#475569}.mt{font-size:14.5px;font-weight:800;fill:#fff}
+    .mf{font-size:11.5px;fill:#E0E7FF;font-family:ui-monospace,Menlo,Consolas,monospace}.b{font-size:11.5px;fill:#1E293B}
+    .chip{font-size:11.5px;font-weight:700}.u{font-size:13.5px;font-weight:700;fill:#0F172A}.lab{font-size:11.5px;fill:#6D28D9;font-weight:700}
+    .bd{font-size:13px;font-weight:800;fill:#4338CA}
+  </style>
+</defs>
+<rect width="1280" height="930" fill="#F8FAFC"/>
+<text x="40" y="46" class="h1" text-anchor="start">StockSense AI · System Architecture</text>
+<text x="40" y="70" class="h2" text-anchor="start">Retail Smart Stock &amp; Replenishment Advisor: everything from raw CSV to purchase order runs inside the browser</text>
+
+<!-- users -->
+<rect x="150" y="92" width="190" height="44" rx="22" fill="#fff" stroke="#CBD5E1" stroke-width="1.5"/><text x="245" y="119" class="u" text-anchor="middle">👤 Store Manager</text>
+<rect x="370" y="92" width="190" height="44" rx="22" fill="#fff" stroke="#CBD5E1" stroke-width="1.5"/><text x="465" y="119" class="u" text-anchor="middle">🧺 Store Staff</text>
+<rect x="590" y="92" width="230" height="44" rx="22" fill="#fff" stroke="#CBD5E1" stroke-width="1.5"/><text x="705" y="119" class="u" text-anchor="middle">⚖️ Judges · upload test CSVs</text>
+<line x1="485" y1="138" x2="485" y2="214" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/>
+
+<!-- browser boundary -->
+<rect x="40" y="160" width="900" height="742" rx="22" fill="#FFFFFF" stroke="#6366F1" stroke-width="2" stroke-dasharray="10 7"/>
+<rect x="60" y="148" width="560" height="26" rx="13" fill="#4F46E5"/>
+<text x="74" y="166" class="mt" text-anchor="start">🌐 BROWSER · 100% client-side · no backend · no login · no API keys</text>
+
+<!-- presentation layer -->
+<rect x="70" y="218" width="840" height="150" rx="14" fill="#F5F7FF" stroke="#C7D2FE" stroke-width="1.5"/>
+<text x="88" y="242" class="lt" text-anchor="start">PRESENTATION LAYER</text><text x="262" y="242" class="ls" text-anchor="start">React 19 · custom SVG charts (d3 scales) · role switch · Ctrl+K search · alerts · toasts</text>
+<rect x="88" y="256" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="164" y="273" class="chip" fill="#3730A3" text-anchor="middle">Demo Story</text><rect x="251" y="256" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="327" y="273" class="chip" fill="#3730A3" text-anchor="middle">Command Center</text><rect x="414" y="256" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="490" y="273" class="chip" fill="#3730A3" text-anchor="middle">Today's Tasks</text><rect x="577" y="256" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="653" y="273" class="chip" fill="#3730A3" text-anchor="middle">Demand Forecast</text><rect x="740" y="256" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="816" y="273" class="chip" fill="#3730A3" text-anchor="middle">Event Planner</text><rect x="88" y="290" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="164" y="307" class="chip" fill="#3730A3" text-anchor="middle">What-if Simulator</text><rect x="251" y="290" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="327" y="307" class="chip" fill="#3730A3" text-anchor="middle">Replenishment</text><rect x="414" y="290" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="490" y="307" class="chip" fill="#3730A3" text-anchor="middle">Purchase Orders</text><rect x="577" y="290" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="653" y="307" class="chip" fill="#3730A3" text-anchor="middle">Clearance &amp; Markdown</text><rect x="740" y="290" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="816" y="307" class="chip" fill="#3730A3" text-anchor="middle">Risk Monitor</text><rect x="88" y="324" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="164" y="341" class="chip" fill="#3730A3" text-anchor="middle">Inventory Analytics</text><rect x="251" y="324" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="327" y="341" class="chip" fill="#3730A3" text-anchor="middle">Suppliers</text><rect x="414" y="324" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="490" y="341" class="chip" fill="#3730A3" text-anchor="middle">Explainability</text><rect x="577" y="324" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="653" y="341" class="chip" fill="#3730A3" text-anchor="middle">Proof &amp; Impact</text><rect x="740" y="324" width="152" height="26" rx="13" fill="#EEF2FF"/><text x="816" y="341" class="chip" fill="#3730A3" text-anchor="middle">Data &amp; Assumptions</text>
+<line x1="485" y1="368" x2="485" y2="400" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/>
+
+<!-- engine layer -->
+<text x="70" y="394" class="lt" text-anchor="start">APPLICATION ENGINE (pure JavaScript, src/engine/)</text>
+<rect x="70" y="404" width="196" height="246" rx="14" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/><rect x="70" y="404" width="196" height="46" rx="14" fill="#0D9488"/><rect x="70" y="430" width="196" height="20" fill="#0D9488"/><text x="84" y="424" class="mt" text-anchor="start">1 · Data Intelligence</text><text x="84" y="442" class="mf" text-anchor="start">data.js</text><text x="84" y="474" class="b" text-anchor="start">• CSV parser + column map</text><text x="84" y="493" class="b" text-anchor="start">• Fix dupes · invalid · gaps</text><text x="84" y="512" class="b" text-anchor="start">• Stock-out (censored) days</text><text x="84" y="531" class="b" text-anchor="start">• Anomalies (robust z-score)</text><text x="84" y="550" class="b" text-anchor="start">• Calendar &amp; festival windows</text><text x="84" y="569" class="b" text-anchor="start">• Promo scope merge</text><text x="84" y="588" class="b" text-anchor="start">• Data-quality score</text>
+<rect x="285" y="404" width="196" height="246" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.5"/><rect x="285" y="404" width="196" height="46" rx="14" fill="#4F46E5"/><rect x="285" y="430" width="196" height="20" fill="#4F46E5"/><text x="299" y="424" class="mt" text-anchor="start">2 · Forecasting</text><text x="299" y="442" class="mf" text-anchor="start">model.js</text><text x="299" y="474" class="b" text-anchor="start">• level × weekday × season</text><text x="299" y="493" class="b" text-anchor="start">× promo × event</text><text x="299" y="512" class="b" text-anchor="start">• Trained on in-stock days</text><text x="299" y="531" class="b" text-anchor="start">• Shrunk to category median</text><text x="299" y="550" class="b" text-anchor="start">• Exp. smoothing level</text><text x="299" y="569" class="b" text-anchor="start">• σ from unseen-week error</text><text x="299" y="588" class="b" text-anchor="start">• Supplier delay tracking</text>
+<rect x="500" y="404" width="196" height="246" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5"/><rect x="500" y="404" width="196" height="46" rx="14" fill="#DC2626"/><rect x="500" y="430" width="196" height="20" fill="#DC2626"/><text x="514" y="424" class="mt" text-anchor="start">3 · Decision Engine</text><text x="514" y="442" class="mf" text-anchor="start">decide.js</text><text x="514" y="474" class="b" text-anchor="start">• SS = z·√(σd² + d̄²·σL²)</text><text x="514" y="493" class="b" text-anchor="start">• Reorder point · order-up-to</text><text x="514" y="512" class="b" text-anchor="start">• Shelf-life &amp; capacity caps</text><text x="514" y="531" class="b" text-anchor="start">• Case-pack rounding</text><text x="514" y="550" class="b" text-anchor="start">• Stock-out probability</text><text x="514" y="569" class="b" text-anchor="start">• Priority + explanations</text><text x="514" y="588" class="b" text-anchor="start">• What-if recalculation</text>
+<rect x="715" y="404" width="196" height="246" rx="14" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.5"/><rect x="715" y="404" width="196" height="46" rx="14" fill="#7C3AED"/><rect x="715" y="430" width="196" height="20" fill="#7C3AED"/><text x="729" y="424" class="mt" text-anchor="start">4 · Industry Analytics</text><text x="729" y="442" class="mf" text-anchor="start">insights.js</text><text x="729" y="474" class="b" text-anchor="start">• ABC-XYZ segmentation</text><text x="729" y="493" class="b" text-anchor="start">• Turnover · DOI · GMROI</text><text x="729" y="512" class="b" text-anchor="start">• Markdown optimiser</text><text x="729" y="531" class="b" text-anchor="start">• Budget-capped PO plan</text><text x="729" y="550" class="b" text-anchor="start">• Event pre-build planner</text><text x="729" y="569" class="b" text-anchor="start">• Forecast exceptions</text><text x="729" y="588" class="b" text-anchor="start">• Staff task generation</text>
+<line x1="266" y1="527" x2="283" y2="527" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/><line x1="481" y1="527" x2="498" y2="527" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/><line x1="696" y1="527" x2="713" y2="527" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/>
+
+<!-- trust layer -->
+<rect x="285" y="664" width="625" height="66" rx="14" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+<text x="301" y="688" class="lt" text-anchor="start">TRUST LAYER</text><text x="410" y="688" class="t" text-anchor="start">Rolling-origin backtest (3 × 14 days) · band calibration check</text>
+<text x="301" y="712" class="b" text-anchor="start">History replay: weekly refit on past data only (no leakage) · old store rule vs StockSense</text>
+<line x1="597" y1="650" x2="597" y2="662" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/>
+
+<!-- data layer -->
+<text x="70" y="758" class="lt" text-anchor="start">DATA LAYER</text>
+<rect x="70" y="768" width="540" height="112" rx="14" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="88" y="794" class="t" text-anchor="start">📄 Inputs (drag &amp; drop, any column names) or embedded demo data</text>
+<rect x="88" y="808" width="120" height="26" rx="13" fill="#E2E8F0"/><text x="148" y="825" class="chip" fill="#0F172A" text-anchor="middle">sales.csv</text><rect x="216" y="808" width="140" height="26" rx="13" fill="#E2E8F0"/><text x="286" y="825" class="chip" fill="#0F172A" text-anchor="middle">inventory.csv</text><rect x="364" y="808" width="130" height="26" rx="13" fill="#E2E8F0"/><text x="429" y="825" class="chip" fill="#0F172A" text-anchor="middle">calendar.csv</text>
+<text x="88" y="862" class="b" text-anchor="start">date · product · qty · price · promo | stock · orders | events · promos</text>
+<rect x="630" y="768" width="280" height="112" rx="14" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="648" y="794" class="t" text-anchor="start">💾 Browser storage (localStorage)</text>
+<text x="648" y="820" class="b" text-anchor="start">• PO edits &amp; approvals</text><text x="648" y="839" class="b" text-anchor="start">• Task checklist progress</text><text x="648" y="858" class="b" text-anchor="start">• Settings &amp; store name</text>
+<line x1="168" y1="766" x2="168" y2="652" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/>
+
+<!-- outside: hosting, outputs, ML lab -->
+<rect x="980" y="200" width="260" height="120" rx="14" fill="#fff" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="998" y="226" class="lt" text-anchor="start">☁️ Hosting · GitHub Pages</text>
+<text x="998" y="252" class="b" text-anchor="start">• One self-contained HTML file</text><text x="998" y="271" class="b" text-anchor="start">• Static: no server code</text><text x="998" y="290" class="b" text-anchor="start">• Also runs offline by double-click</text>
+<line x1="978" y1="262" x2="944" y2="262" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/>
+
+<rect x="980" y="384" width="260" height="190" rx="14" fill="#FAF5FF" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="998" y="410" class="lt" text-anchor="start">🐍 Python ML lab (offline)</text>
+<text x="998" y="430" class="ls" text-anchor="start">stocksense_ml/ · Streamlit</text>
+<text x="998" y="456" class="b" text-anchor="start">• Gradient boosting (Poisson)</text><text x="998" y="475" class="b" text-anchor="start">• Ensemble + per-product selection</text><text x="998" y="494" class="b" text-anchor="start">• Same data &amp; backtest</text><text x="998" y="513" class="b" text-anchor="start">• Not needed at runtime</text>
+<text x="998" y="540" class="lab" text-anchor="start">GBM 35.0% vs browser 35.7% WAPE</text>
+<line x1="978" y1="480" x2="944" y2="480" stroke="#7C3AED" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ah2)"/>
+
+<rect x="980" y="636" width="260" height="244" rx="14" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.5"/>
+<text x="998" y="662" class="lt" text-anchor="start">📤 Outputs to the store</text>
+<text x="998" y="688" class="b" text-anchor="start">• Purchase orders (CSV / print)</text><text x="998" y="713" class="b" text-anchor="start">• Staff alerts (WhatsApp/SMS text)</text><text x="998" y="738" class="b" text-anchor="start">• Printable staff action sheet</text><text x="998" y="763" class="b" text-anchor="start">• Markdown schedule</text><text x="998" y="788" class="b" text-anchor="start">• Recommendations CSV</text><text x="998" y="813" class="b" text-anchor="start">• Event pre-build plan</text><text x="998" y="838" class="b" text-anchor="start">• Today's task checklist</text>
+<line x1="944" y1="760" x2="978" y2="760" stroke="#64748B" stroke-width="2"  marker-end="url(#ah)"/>
+
+<text x="1240" y="920" class="ls" text-anchor="end">StockSense AI · TCS Technology Day</text>
+</svg>

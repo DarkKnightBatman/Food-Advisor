@@ -11,9 +11,15 @@ StockSense studies historical sales, inventory and calendar data, forecasts dema
 | Model | Explainable factor model (+ supplier-aware safety stock) | Factor model **+ gradient boosting + ensemble**, per-product model selection |
 | Use it for | Demo, staff workflow, judges' test data | Showing the ML benchmark and the method |
 
+## Architecture
+![StockSense AI architecture](docs/architecture.png)
+
+Also available inside the app (Trust → Architecture) and as a vector file: [`docs/architecture.svg`](docs/architecture.svg).
+
 ## Repository layout
 ```
 ├── docs/index.html          ← the complete React app in ONE file (GitHub Pages serves this; also works by double-click)
+├── docs/architecture.png    ← system architecture diagram (+ .svg)
 ├── stocksense-web/          ← React source (Vite): engine in src/engine/, pages, charts
 ├── stocksense_ml/           ← Python pipeline + Streamlit dashboard (app.py)
 ├── stocksense_data/         ← synthetic dataset: sales, inventory, calendar (+ ground truth, generator, README)
