@@ -5,3 +5,8 @@ venv/
 .idea/
 outputs/
 .DS_Store
+# React app (stocksense-web)
+node_modules/
+stocksense-web/dist/
+stocksense-web/dist-single/
+stocksense-web/src/demoData.js
