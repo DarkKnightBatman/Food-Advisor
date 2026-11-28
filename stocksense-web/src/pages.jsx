@@ -166,7 +166,7 @@ export function Forecast({ R, pid, setPid }) {
             { key: "WAPE", label: "WAPE", align: "right", render: (r) => <b>{r.WAPE.toFixed(1)}%</b> },
             { key: "MAE", label: "MAE", align: "right", render: (r) => r.MAE.toFixed(1) },
             { key: "Bias", label: "Bias", align: "right", render: (r) => `${r.Bias >= 0 ? "+" : ""}${r.Bias.toFixed(1)}%` }]} />
-          <Callout tone="info" icon="🧪" title="Offline ML benchmark">A gradient-boosting model (scikit-learn, Poisson loss) was trained in our Python pipeline as a check. On the demo data it reached 35.0% WAPE vs 35.7% for this explainable model. We ship the explainable model in the browser: almost the same accuracy, every number explainable, no server needed. <a className="link" href="https://stocksense-ai.streamlit.app" target="_blank" rel="noreferrer">Open the Python ML lab ↗</a></Callout>
+          <Callout tone="info" icon="🧪" title="Offline ML benchmark">A gradient-boosting model (scikit-learn, Poisson loss) was trained in our Python pipeline as a check. On the demo data it reached 35.0% WAPE vs 35.7% for this explainable model. We ship the explainable model in the browser: almost the same accuracy, every number explainable, no server needed. <a className="link" href="https://food-advisor.streamlit.app" target="_blank" rel="noreferrer">Open the Python ML lab ↗</a></Callout>
         </div>
       </Card>
     </div>);

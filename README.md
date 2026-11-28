@@ -1,12 +1,14 @@
 # 📦 StockSense AI: Retail Smart Stock & Replenishment Advisor
 **Predict. Prevent. Replenish.** TCS Technology Day hackathon project.
 
+> Repository name: `Food-Advisor` · Product name: **StockSense AI** (the retail stock & replenishment advisor built in this repo).
+
 StockSense studies historical sales, inventory and calendar data, forecasts demand per product, recommends how much to order, flags stock-out and overstock risk, explains every recommendation, and proves the benefit by replaying history against the store's old ordering rule.
 
 | | Main app (judged) | Python ML lab |
 |---|---|---|
 | What | React web app, **runs 100% in the browser**: no backend, no login, no API keys | Streamlit dashboard + Python pipeline |
-| Link | `https://darkknightbatman.github.io/stocksense-ai/` (GitHub Pages) | `https://stocksense-ai.streamlit.app` (Streamlit Cloud) |
+| Link | `https://darkknightbatman.github.io/Food-Advisor/` (GitHub Pages) | `https://food-advisor.streamlit.app` (Streamlit Cloud) |
 | Code | `stocksense-web/` → built into `docs/index.html` | `stocksense_ml/` |
 | Model | Explainable factor model (+ supplier-aware safety stock) | Factor model **+ gradient boosting + ensemble**, per-product model selection |
 | Use it for | Demo, staff workflow, judges' test data | Showing the ML benchmark and the method |

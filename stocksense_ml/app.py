@@ -36,7 +36,7 @@ def pct(x): return f"{100 * x:.0f}%"
 # ------------------------------------------------------------------ sidebar: data + settings
 st.sidebar.title("📦 StockSense AI")
 st.sidebar.caption("Predict. Prevent. Replenish. · Python ML lab")
-st.sidebar.markdown("[🚀 Open the main app (React, runs in the browser) ↗](https://darkknightbatman.github.io/stocksense-ai/)")
+st.sidebar.markdown("[🚀 Open the main app (React, runs in the browser) ↗](https://darkknightbatman.github.io/Food-Advisor/)")
 source = st.sidebar.radio("Data source", ["Demo dataset (folder)", "Upload 3 CSVs", "Upload one sales file"], index=0)
 files, folder = {}, None
 if source == "Demo dataset (folder)":
